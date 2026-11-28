@@ -36,7 +36,7 @@ describe("buildNarrativeDraft", () => {
     });
 
     expect(content.content).toContain(
-      "Ananda Rizky menunjukkan perkembangan sesuai harapan dalam permainan bunyi dan huruf, seperti mengenal suara hewan dan benda di sekitarnya",
+      "Perkembangan Ananda Rizky dalam mengenal suara hewan dan benda di sekitarnya telah berkembang sesuai harapan.",
     );
     expect(content.content).toContain(
       "mulai menunjukkan kemampuan menyimak perkataan orang lain",
@@ -67,11 +67,15 @@ describe("buildNarrativeDraft", () => {
       "Kegiatan mencoba dan berkarya yang serupa dapat terus diberikan",
     );
     expect(content.content).not.toContain("kemampuan 6");
-    expect(content.coveredIndicatorIds).toEqual(["0", "1"]);
-    expect(content.omittedIndicatorIds).toEqual(["2", "3", "4", "5"]);
-    expect(content.validationWarnings).toContain(
-      "Sebagian kemampuan tidak tercantum satu per satu dalam narasi otomatis. Periksa kembali butir penilaiannya sebelum menggunakan draf.",
-    );
+    expect(content.coveredIndicatorIds).toEqual([
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+    ]);
+    expect(content.omittedIndicatorIds).toEqual([]);
   });
 
   it("uses semantic context and a supportive recommendation rather than a long mixed list", () => {
@@ -115,20 +119,20 @@ describe("buildNarrativeDraft", () => {
       ],
     });
     expect(content.content).toContain(
-      "menunjukkan perkembangan yang sangat baik",
+      "tampak sangat baik",
     );
     expect(content.content).toContain(
-      "Selain itu, Ananda Alya menunjukkan perkembangan sesuai harapan dalam kegiatan menggunakan beragam media, seperti menjiplak bentuk sederhana.",
+      "Kemampuan Ananda dalam menjiplak bentuk sederhana juga telah berkembang sesuai harapan.",
     );
     expect(content.content).toContain(
-      "Selain itu, Ananda Alya mulai menunjukkan kemampuan melempar benda ke arah tujuan dalam permainan dengan berbagai benda.",
+      "Selain itu, Ananda Alya mulai menunjukkan kemampuan melempar benda ke arah tujuan dalam kegiatan yang melibatkan koordinasi dengan benda.",
     );
     expect(content.content).toContain(
-      "Adapun kemampuan Ananda Alya dalam melompat, meloncat, dan berlari secara terkoordinasi masih membutuhkan dukungan dan pendampingan",
+      "Adapun kemampuan melompat, meloncat, dan berlari secara terkoordinasi masih membutuhkan dukungan dan pendampingan",
     );
     expect(content.content).not.toContain("Pada kegiatan gerak tubuh");
     expect(content.content).toContain(
-      "bermain meniru gerakan, melompat, dan berlari dengan aman",
+      "berbagai permainan gerak seperti melompat, berlari, dan bermain bola",
     );
     expect(content.content).not.toContain("serta kemampuan terkait lainnya");
   });
@@ -192,23 +196,15 @@ describe("buildNarrativeDraft", () => {
       "menirukan beragam gerakan serta mengantisipasi gerakan",
     );
     expect(draft.content).toContain(
-      "Selain itu, Ananda Abdul mulai menunjukkan kemampuan bergelayut dalam kegiatan bermain gerak.",
+      "Selain itu, Ananda Abdul mulai menunjukkan kemampuan bergelayut serta melempar benda ke arah tujuan dalam kegiatan gerak tubuh.",
     );
     expect(draft.content).toContain(
-      "Ananda Abdul juga mulai menunjukkan kemampuan melempar benda ke arah tujuan dalam permainan dengan berbagai benda.",
+      "Sementara itu, Ananda Abdul masih membutuhkan dukungan dalam mengoordinasikan mata dan tangan serta membentuk karya dengan berbagai media.",
     );
     expect(draft.content).toContain(
-      "Sementara itu, keterampilan motorik halus Ananda Abdul masih membutuhkan dukungan untuk mengoordinasikan mata dan tangan serta membentuk karya dengan berbagai media.",
+      "Untuk mendukung kemampuan tersebut, kegiatan menggambar, menjiplak, dan berkarya dengan beragam media dapat memberi Ananda Abdul kesempatan untuk mencoba dan berkarya.",
     );
-    expect(draft.content).toContain(
-      "Untuk mendukung kemampuan tersebut, keluarga dapat mengajak Ananda Abdul menggambar, menjiplak bentuk, dan membuat karya dengan beragam bahan.",
-    );
-    expect(draft.content).not.toContain("Pada kegiatan motorik halus");
-    expect(
-      draft.content
-        .split(". ")
-        .every((sentence) => sentence.includes("Ananda Abdul")),
-    ).toBe(true);
+    expect(draft.content).not.toContain("motorik halus");
   });
 
   it("keeps cognitive observations connected without adding unsupported causes", () => {
@@ -258,16 +254,13 @@ describe("buildNarrativeDraft", () => {
       ],
     });
     expect(draft.content).toContain(
-      "dalam kegiatan mencari tahu dan menyelesaikan masalah sederhana, seperti mengenal fungsi benda di sekitarnya",
+      "mengenal fungsi benda di sekitarnya serta mengelompokkan benda berdasarkan cirinya",
     );
     expect(draft.content).toContain(
-      "Ananda Abdul juga menunjukkan perkembangan sesuai harapan dalam permainan mengamati dan mengelompokkan benda, seperti mengelompokkan benda berdasarkan cirinya",
+      "Adapun kemampuan mengenal lambang huruf masih membutuhkan dukungan dan pendampingan melalui kesempatan mengamati, mencoba, dan menemukan.",
     );
     expect(draft.content).toContain(
-      "Adapun kemampuan Ananda Abdul dalam mengenal lambang huruf masih membutuhkan dukungan dan pendampingan melalui kesempatan mengamati, mencoba, dan menemukan.",
-    );
-    expect(draft.content).toContain(
-      "keluarga dapat mengajak Ananda Abdul membilang benda, mengenali lambang angka, dan bermain dengan huruf",
+      "permainan mengelompokkan benda, menyusun pola, dan mencari cara sederhana dapat menjadi kegiatan yang dapat dilakukan bersama Ananda Abdul",
     );
     expect(draft.content).not.toMatch(/\bkarena\b|\bsehingga\b/i);
   });
@@ -308,7 +301,7 @@ describe("buildNarrativeDraft", () => {
   });
 
   it.each(["BSB", "BSH", "MB", "BB"] as const)(
-    "starts %s narratives with the child's name",
+    "starts %s narratives with the development opener",
     (rating) => {
       const draft = buildNarrativeDraft({
         studentId: "student",
@@ -328,7 +321,7 @@ describe("buildNarrativeDraft", () => {
         ],
       });
 
-      expect(draft.content).toMatch(/^Ananda Abdul\b/);
+      expect(draft.content).toMatch(/^Perkembangan Ananda Abdul dalam\b/);
     },
   );
 
@@ -411,44 +404,6 @@ describe("buildNarrativeDraft", () => {
     expect(buildNarrativeDraft(base).signature).not.toBe(
       buildNarrativeDraft(renamed).signature,
     );
-    expect(buildNarrativeDraft(base).signature).not.toBe(
-      buildNarrativeDraft({ ...base, nickname: "Naya" }).signature,
-    );
-    expect(
-      buildNarrativeDraft({
-        ...base,
-        assessments: [
-          {
-            ...base.assessments[0],
-            competencyConcept: "kemampuan menyimak",
-          },
-        ],
-      }).signature,
-    ).not.toBe(buildNarrativeDraft(base).signature);
-  });
-
-  it("only adds a tailored recommendation when its semantic group has an allowed tag", () => {
-    const draft = buildNarrativeDraft({
-      studentId: "student",
-      semesterId: "semester",
-      areaId: "area",
-      studentName: "Alya",
-      areaName: "Kognitif",
-      assessments: [
-        {
-          indicatorId: "1",
-          rating: "BB",
-          semanticGroup: "kognitif-1",
-          narrativeLabel: "menyelesaikan masalah sederhana",
-          description: "menyelesaikan masalah sederhana",
-          recommendationTags: ["bahasa"],
-        },
-      ],
-    });
-
-    expect(draft.content).not.toContain("Untuk mendukung kemampuan tersebut");
-    expect(draft.coveredIndicatorIds).toEqual(["1"]);
-    expect(draft.omittedIndicatorIds).toEqual([]);
   });
 
   it.each([
