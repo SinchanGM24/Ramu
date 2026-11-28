@@ -67,6 +67,9 @@ export class DataRetentionService {
       const expiredParentSessions = await this.db.query(
         "DELETE FROM parent_report_sessions WHERE expires_at <= now()",
       );
+      const expiredBookSessions = await this.db.query<{ removed: number }>(
+        "SELECT public.prune_expired_book_sessions() AS removed",
+      );
       const expiredAuditLogs = this.settings.auditRetentionDays
         ? await this.db.query<{ prune_expired_audit_logs: number }>(
             "SELECT public.prune_expired_audit_logs($1) AS prune_expired_audit_logs",
@@ -86,6 +89,7 @@ export class DataRetentionService {
           event: "data_retention.cleanup_completed",
           expiredStaffSessions: expiredStaffSessions.rowCount ?? 0,
           expiredParentSessions: expiredParentSessions.rowCount ?? 0,
+          expiredBookSessions: expiredBookSessions.rows[0]?.removed ?? 0,
           expiredAuditLogs:
             expiredAuditLogs?.rows[0]?.prune_expired_audit_logs ?? 0,
           auditRetentionEnabled: this.settings.auditRetentionDays !== null,

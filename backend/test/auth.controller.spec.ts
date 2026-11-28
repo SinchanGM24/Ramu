@@ -8,6 +8,32 @@ import { AuthController } from "../src/auth/auth.controller";
 import { RequestRateLimiter } from "../src/common/request-rate-limiter";
 
 describe("AuthController login", () => {
+  it("rejects a new password without both letters and numbers", async () => {
+    const controller = new AuthController(
+      {} as never,
+      { require: () => ({ userId: "user-a", schoolId: "school-a" }) } as never,
+      {} as never,
+    );
+
+    await expect(
+      controller.updateProfile({} as never, {
+        name: "Guru Aisyah",
+        currentPassword: "kata-sandi-lama1",
+        password: "abcdefgh",
+        passwordConfirmation: "abcdefgh",
+      }),
+    ).rejects.toThrow("Kata sandi harus mengandung minimal satu angka.");
+
+    await expect(
+      controller.updateProfile({} as never, {
+        name: "Guru Aisyah",
+        currentPassword: "kata-sandi-lama1",
+        password: "12345678",
+        passwordConfirmation: "12345678",
+      }),
+    ).rejects.toThrow("Kata sandi harus mengandung minimal satu huruf.");
+  });
+
   it("limits repeated login attempts before another credential query runs", async () => {
     let queryCount = 0;
     const controller = new AuthController(
@@ -259,8 +285,8 @@ describe("AuthController login", () => {
       controller.updateProfile({} as never, {
         name: "Guru Aisyah",
         currentPassword: "kata-sandi-lama",
-        password: "kata-sandi-baru",
-        passwordConfirmation: "kata-sandi-baru",
+        password: "kata-sandi-baru1",
+        passwordConfirmation: "kata-sandi-baru1",
       }),
     ).rejects.toThrow(BadRequestException);
 
@@ -316,8 +342,8 @@ describe("AuthController login", () => {
       controller.updateProfile({} as never, {
         name: "Guru Aisyah",
         currentPassword: "kata-sandi-lama",
-        password: "kata-sandi-baru",
-        passwordConfirmation: "kata-sandi-baru",
+        password: "kata-sandi-baru1",
+        passwordConfirmation: "kata-sandi-baru1",
       }),
     ).resolves.toMatchObject({ id: "user-a" });
 

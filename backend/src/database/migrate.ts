@@ -13,8 +13,10 @@ async function migrate() {
   if (!connectionString)
     throw new Error("DATABASE_MIGRATION_URL atau DATABASE_URL harus diatur");
   const pool = new Pool({ connectionString });
+  const client = await pool.connect();
   try {
-    await pool.query(
+    await client.query("SELECT pg_advisory_lock(hashtext('ramu-schema-migrations'))");
+    await client.query(
       "CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())",
     );
     const directory = join(__dirname, "migrations");
@@ -23,27 +25,28 @@ async function migrate() {
       .sort()) {
       if (
         (
-          await pool.query("SELECT 1 FROM schema_migrations WHERE name=$1", [
+          await client.query("SELECT 1 FROM schema_migrations WHERE name=$1", [
             name,
           ])
         ).rowCount
       )
         continue;
       const sql = await readFile(join(directory, name), "utf8");
-      await pool.query("BEGIN");
+      await client.query("BEGIN");
       try {
-        await pool.query(sql);
-        await pool.query("INSERT INTO schema_migrations (name) VALUES ($1)", [
+        await client.query(sql);
+        await client.query("INSERT INTO schema_migrations (name) VALUES ($1)", [
           name,
         ]);
-        await pool.query("COMMIT");
+        await client.query("COMMIT");
       } catch (error) {
-        await pool.query("ROLLBACK");
+        await client.query("ROLLBACK");
         throw error;
       }
       console.log(`Applied ${name}`);
     }
   } finally {
+    client.release();
     await pool.end();
   }
 }

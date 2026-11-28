@@ -1,6 +1,7 @@
 import "dotenv/config";
 import * as argon2 from "argon2";
 import { Pool } from "pg";
+import { passwordSchema } from "../auth/password-policy";
 
 function required(name: string) {
   const value = process.env[name]?.trim();
@@ -26,8 +27,9 @@ async function bootstrap() {
   const name = required("PLATFORM_SUPER_ADMIN_NAME");
   const email = required("PLATFORM_SUPER_ADMIN_EMAIL").toLowerCase();
   const password = required("PLATFORM_SUPER_ADMIN_PASSWORD");
-  if (password.length < 12) {
-    throw new Error("PLATFORM_SUPER_ADMIN_PASSWORD minimal 12 karakter.");
+  const parsedPassword = passwordSchema.safeParse(password);
+  if (!parsedPassword.success) {
+    throw new Error(parsedPassword.error.issues[0].message);
   }
 
   const connectionString =

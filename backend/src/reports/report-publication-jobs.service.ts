@@ -77,13 +77,19 @@ export class ReportPublicationJobsService {
       );
       return { job, itemIds: items.rows.map((item) => item.id) };
     }, input.schoolId);
-    await enqueuePublicationMessages(
-      created.itemIds.map((itemId) => ({
-        jobId: created.job.id,
-        itemId,
-        schoolId: input.schoolId,
-      })),
-    );
+    try {
+      await enqueuePublicationMessages(
+        created.itemIds.map((itemId) => ({
+          jobId: created.job.id,
+          itemId,
+          schoolId: input.schoolId,
+        })),
+      );
+    } catch {
+      // The database transaction has committed. Recovery will claim the job;
+      // reporting failure here would invite a duplicate submission by the user.
+      this.logger.error({ event: "report_publication.queue_dispatch_failed", jobId: created.job.id });
+    }
     return created.job;
   }
 
@@ -120,6 +126,16 @@ export class ReportPublicationJobsService {
     return true;
   }
 
+  async recoveryHealth() {
+    const result = await this.db.query<{ stale_items: string; failed_items: string }>(
+      "SELECT * FROM public.publication_queue_health()",
+    );
+    return {
+      staleItems: Number(result.rows[0]?.stale_items ?? 0),
+      failedItems: Number(result.rows[0]?.failed_items ?? 0),
+    };
+  }
+
   private async claimNext() {
     const result = await this.db.query<{ job_id: string; school_id: string }>(
       "SELECT * FROM claim_next_report_publication_job()",
@@ -138,10 +154,14 @@ export class ReportPublicationJobsService {
           report_id: string;
           attempts: number;
           created_by: string;
+          publication_lock_token: string | null;
+          publication_locked_at: Date | string | null;
         }>(
-          `SELECT item.id,item.report_id,item.attempts,job.created_by
+          `SELECT item.id,item.report_id,item.attempts,job.created_by,
+                  report.publication_lock_token,report.publication_locked_at
            FROM report_publication_job_items item
            JOIN report_publication_jobs job ON job.id=item.job_id AND job.school_id=item.school_id
+           JOIN reports report ON report.id=item.report_id AND report.school_id=item.school_id
            WHERE item.job_id=$1 AND item.school_id=$2
              AND (
                (item.status='QUEUED' AND item.next_attempt_at<=now())
@@ -168,12 +188,39 @@ export class ReportPublicationJobsService {
       return;
     }
 
+    const lockExpiresAt = claimedItem.publication_lock_token && claimedItem.publication_locked_at
+      ? new Date(claimedItem.publication_locked_at).getTime() + 15 * 60_000
+      : 0;
+    if (lockExpiresAt > Date.now()) {
+      await this.db.transaction(async (client) => {
+        await client.query(
+          `UPDATE report_publication_job_items
+           SET status='QUEUED',locked_until=NULL,next_attempt_at=$1,updated_at=now()
+           WHERE id=$2 AND school_id=$3`,
+          [new Date(lockExpiresAt + 1000), claimedItem.id, job.school_id],
+        );
+      }, job.school_id);
+      await this.finishIfSettled(job);
+      return;
+    }
+
     try {
-      const published = await this.publisher!({
-        schoolId: job.school_id,
-        actorUserId: claimedItem.created_by,
-        reportId: claimedItem.report_id,
-      });
+      // A worker can stop after publishing commits but before recording the item.
+      // Reuse the immutable published version instead of trying to publish again.
+      const existing = await this.db.transaction(async (client) => (
+        await client.query<{ id: string }>(
+          `SELECT version.id FROM report_versions version
+           JOIN reports report ON report.id=version.report_id AND report.school_id=version.school_id
+           WHERE report.id=$1 AND report.school_id=$2 AND report.status='PUBLISHED'
+           ORDER BY version.version_number DESC LIMIT 1`,
+          [claimedItem.report_id, job.school_id],
+        )
+      ).rows[0], job.school_id);
+      const published = existing ?? await this.publisher!({
+          schoolId: job.school_id,
+          actorUserId: claimedItem.created_by,
+          reportId: claimedItem.report_id,
+        });
       await this.db.transaction(async (client) => {
         await client.query(
           `UPDATE report_publication_job_items
@@ -213,7 +260,9 @@ export class ReportPublicationJobsService {
         event: "report_publication.failed",
         jobId: job.job_id,
       });
+      await this.finishIfSettled(job);
       if (throwOnFailure) throw error;
+      return;
     }
     await this.finishIfSettled(job);
   }

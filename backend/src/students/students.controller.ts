@@ -30,7 +30,7 @@ const studentDetailsSchema = z.object({
   address: z.string().trim().max(2000).nullable().optional(),
 });
 const createStudentSchema = studentDetailsSchema.extend({
-  classGroupId: z.string().uuid().nullable().optional(),
+  classGroupId: z.string().guid().nullable().optional(),
 });
 const guardianSchema = z.object({
   name: z.string().trim().min(2).max(120),
@@ -51,7 +51,7 @@ const listQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(10),
   search: z.string().max(120).default(""),
-  classGroupId: z.string().uuid().optional(),
+  classGroupId: z.string().guid().optional(),
   lifecycleStatus: z.enum(["ACTIVE", "GRADUATED"]).optional(),
 });
 

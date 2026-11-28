@@ -50,6 +50,11 @@ export class RequestRateLimiter implements OnModuleInit, OnModuleDestroy {
     @Optional() redisClient?: RedisClientType,
   ) {
     const redisUrl = environment.RATE_LIMIT_REDIS_URL?.trim();
+    if (!redisUrl && environment.NODE_ENV === "production") {
+      throw new Error(
+        "RATE_LIMIT_REDIS_URL wajib diatur di production untuk melindungi semua instance API.",
+      );
+    }
     if (redisUrl) {
       this.redis = redisClient ?? createClient({ url: redisUrl });
       this.redis.on("error", () => undefined);

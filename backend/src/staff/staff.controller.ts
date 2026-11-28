@@ -14,6 +14,7 @@ import type { FastifyRequest } from "fastify";
 import { z } from "zod";
 import { AuditService } from "../audit/audit.service";
 import { AuthService } from "../auth/auth.service";
+import { passwordSchema } from "../auth/password-policy";
 import { DatabaseService } from "../database/database.service";
 
 const staffSchema = z.object({
@@ -21,7 +22,7 @@ const staffSchema = z.object({
   email: z.string().email(),
   role: z.enum(["TEACHER", "PRINCIPAL"]),
   phone: z.string().trim().max(40).optional(),
-  password: z.string().min(8).max(128),
+  password: passwordSchema,
 });
 const updateSchema = z
   .object({
@@ -29,7 +30,7 @@ const updateSchema = z
     role: z.enum(["TEACHER", "PRINCIPAL"]).optional(),
     phone: z.string().trim().max(40).optional(),
     isActive: z.boolean().optional(),
-    password: z.string().min(8).max(128).optional(),
+    password: passwordSchema.optional(),
   })
   .refine(
     (value) =>
@@ -39,7 +40,7 @@ const updateSchema = z
       value.isActive !== undefined ||
       value.password !== undefined,
   );
-const assignmentSchema = z.object({ teacherUserId: z.string().uuid() });
+const assignmentSchema = z.object({ teacherUserId: z.string().guid() });
 
 @Controller("staff")
 export class StaffController {

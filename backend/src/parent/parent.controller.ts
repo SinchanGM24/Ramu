@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   NotFoundException,
+  Param,
   Post,
   Req,
   Res,
@@ -19,6 +20,7 @@ import {
 } from "../common/request-rate-limiter";
 
 const sessionCookieName = "ramu_parent_session";
+const bookSessionCookieName = "ramu_book_session";
 const hash = (value: string) =>
   createHash("sha256").update(value).digest("hex");
 const fifteenMinutes = 15 * 60_000;
@@ -30,6 +32,60 @@ export class ParentController {
     private readonly pdf: ReportPdfService,
     private readonly rateLimiter: RequestRateLimiter = new RequestRateLimiter(),
   ) {}
+
+  @Post("book/verify")
+  async verifyBook(@Body() body: unknown, @Res({ passthrough: true }) reply: FastifyReply, @Req() request: FastifyRequest) {
+    const input = z.object({ studentNumber: z.string().trim().min(1).max(50), token: z.string().min(32).max(128) }).parse(body);
+    const ip = rateLimitFingerprint(request.ip ?? "unknown");
+    await this.rateLimiter.assert({ key: `book-verify:ip:${ip}`, limit: 120, windowMs: fifteenMinutes });
+    await this.rateLimiter.assert({ key: `book-verify:token:${ip}:${rateLimitFingerprint(input.token)}`, limit: 30, windowMs: fifteenMinutes });
+    const rawSession = randomBytes(32).toString("base64url");
+    const result = await this.db.query<{ opened: boolean }>(
+      "SELECT public.open_student_report_book($1,$2,$3) AS opened",
+      [input.studentNumber, input.token, hash(rawSession)],
+    );
+    if (!result.rows[0]?.opened) throw new UnauthorizedException("Nomor induk atau token tidak valid.");
+    reply.setCookie(bookSessionCookieName, rawSession, {
+      httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production",
+      path: "/api/parent/book", expires: new Date(Date.now() + 30 * 60_000),
+    });
+    return { ok: true };
+  }
+
+  @Get("book")
+  async book(@Req() request: FastifyRequest) {
+    const raw = request.cookies?.[bookSessionCookieName];
+    if (!raw) throw new UnauthorizedException("Sesi buku raport tidak berlaku.");
+    const result = await this.db.query<{ book: unknown }>("SELECT public.get_student_report_book($1) AS book", [hash(raw)]);
+    if (!result.rows[0]?.book) throw new UnauthorizedException("Sesi buku raport tidak berlaku.");
+    return result.rows[0].book;
+  }
+
+  @Get("book/versions/:id")
+  async bookVersion(@Req() request: FastifyRequest, @Param("id") id: string) {
+    const raw = request.cookies?.[bookSessionCookieName];
+    if (!raw) throw new UnauthorizedException("Sesi buku raport tidak berlaku.");
+    const versionId = z.string().guid().parse(id);
+    const result = await this.db.query<{ version: { snapshot: unknown } | null }>(
+      "SELECT public.get_student_book_version($1,$2) AS version", [hash(raw), versionId],
+    );
+    if (!result.rows[0]?.version) throw new NotFoundException("Raport tidak ditemukan.");
+    return { report: result.rows[0].version.snapshot };
+  }
+
+  @Get("book/versions/:id/pdf")
+  async bookVersionPdf(@Req() request: FastifyRequest, @Param("id") id: string, @Res() reply: FastifyReply) {
+    const raw = request.cookies?.[bookSessionCookieName];
+    if (!raw) throw new UnauthorizedException("Sesi buku raport tidak berlaku.");
+    const result = await this.db.query<{ version: { pdfStorageKey: string | null } | null }>(
+      "SELECT public.get_student_book_version($1,$2) AS version", [hash(raw), z.string().guid().parse(id)],
+    );
+    const key = result.rows[0]?.version?.pdfStorageKey;
+    if (!key) throw new NotFoundException("PDF raport tidak ditemukan.");
+    reply.header("Content-Type", "application/pdf");
+    reply.header("Content-Disposition", "attachment; filename=raport-anak.pdf");
+    return reply.send(await this.pdf.readPublishedReport(key));
+  }
 
   @Post("verify")
   async verify(

@@ -155,6 +155,7 @@ describe("ReportsController", () => {
       "ALL",
       10,
       0,
+      null,
     ]);
   });
 

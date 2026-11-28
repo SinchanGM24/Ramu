@@ -18,19 +18,19 @@ import { AuthService } from "../auth/auth.service";
 import { DatabaseService } from "../database/database.service";
 
 const yearSchema = z.object({ name: z.string().regex(/^\d{4}$/) });
-const activeAcademicContextSchema = z.object({ semesterId: z.string().uuid() });
+const activeAcademicContextSchema = z.object({ semesterId: z.string().guid() });
 const classPeriodSchema = z.object({
   name: z.string().trim().min(2).max(100),
-  academicYearId: z.string().uuid(),
+  academicYearId: z.string().guid(),
 });
 const classGroupSchema = z.object({
   name: z.string().trim().min(2).max(100),
   isActive: z.boolean().optional(),
 });
 const enrollmentSchema = z.object({
-  studentId: z.string().uuid(),
-  academicYearId: z.string().uuid(),
-  classPeriodId: z.string().uuid().nullable(),
+  studentId: z.string().guid(),
+  academicYearId: z.string().guid(),
+  classPeriodId: z.string().guid().nullable(),
 });
 
 function unique(error: unknown) {
