@@ -37,10 +37,24 @@ export function PlatformMobileNavigation({
 		};
 	}, [isOpen]);
 
+	useEffect(() => {
+		if (!isOpen) return;
+		const desktop = window.matchMedia("(min-width: 1024px)");
+		const closeOnDesktop = (event: MediaQueryListEvent) => {
+			if (event.matches) setIsOpen(false);
+		};
+		desktop.addEventListener("change", closeOnDesktop);
+		return () => desktop.removeEventListener("change", closeOnDesktop);
+	}, [isOpen]);
+
 	return (
 		<>
 			<header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[#68483a]/15 bg-[#765646] px-4 text-[#fff9f4] lg:hidden">
-				<Link href="/platform" className="flex items-center gap-2 font-bold tracking-[-0.025em]">
+				<Link
+					href="/platform"
+					onClick={() => setIsOpen(false)}
+					className="flex items-center gap-2 font-bold tracking-[-0.025em]"
+				>
 					<span className="grid size-9 place-items-center rounded-xl bg-[#f2daca] text-sm text-[#68483a]">
 						R
 					</span>
@@ -48,6 +62,7 @@ export function PlatformMobileNavigation({
 				</Link>
 				<Link
 					href="/platform/profile"
+					onClick={() => setIsOpen(false)}
 					aria-label="Buka profil akun"
 					className="grid size-10 place-items-center rounded-xl text-[#f0dcd0] transition hover:bg-white/10 hover:text-white"
 				>
@@ -120,6 +135,7 @@ export function PlatformMobileNavigation({
 						<Link
 							key={item.href}
 							href={item.href}
+							onClick={() => setIsOpen(false)}
 							className={cn(
 								"flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium",
 								active ? "text-[#765646]" : "text-[#88756b]",

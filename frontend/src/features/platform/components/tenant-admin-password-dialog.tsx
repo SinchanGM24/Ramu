@@ -46,6 +46,9 @@ export function TenantAdminPasswordDialog({
 			}
 		>
 			<form className="space-y-4" onSubmit={onSubmit}>
+				<p className="text-sm leading-6 text-[#765646]">
+					Gunakan minimal 8 karakter, dengan setidaknya satu huruf dan satu angka.
+				</p>
 				<label className="block text-sm font-semibold text-[#543b2e]">
 					Sandi baru
 					<input
@@ -53,7 +56,9 @@ export function TenantAdminPasswordDialog({
 						name="password"
 						type="password"
 						autoComplete="new-password"
-						minLength={12}
+						minLength={8}
+						pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,}"
+						title="Gunakan minimal 8 karakter dengan setidaknya satu huruf dan satu angka."
 						className={inputClass}
 					/>
 				</label>
@@ -64,7 +69,9 @@ export function TenantAdminPasswordDialog({
 						name="passwordConfirmation"
 						type="password"
 						autoComplete="new-password"
-						minLength={12}
+						minLength={8}
+						pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,}"
+						title="Gunakan minimal 8 karakter dengan setidaknya satu huruf dan satu angka."
 						className={inputClass}
 					/>
 				</label>

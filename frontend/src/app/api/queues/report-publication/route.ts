@@ -12,7 +12,11 @@ type PublicationMessage = {
 
 const callback = handleCallback<PublicationMessage>(
 	async () => {
-		await processNextServerlessPublication();
+		if (!(await processNextServerlessPublication())) {
+			// Another invocation may hold the job lock; retry instead of losing
+			// this wake-up. The scheduled recovery remains the final fallback.
+			throw new Error("Publication job is not currently claimable");
+		}
 	},
 	{
 		retry: (_error, metadata) => {

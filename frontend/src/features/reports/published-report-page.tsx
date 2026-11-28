@@ -6,7 +6,7 @@ import { FileWarning } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { LoadingState } from "@/components/shared/loading-state";
-import { api } from "@/lib/api";
+import { api, API_URL } from "@/lib/api";
 import { StartReportCorrectionAction } from "./components/start-report-correction-action";
 import { FormalAssessmentTable } from "./presentation/formal-assessment-table";
 import { ReportScaleLegend } from "./presentation/report-scale-legend";
@@ -70,7 +70,7 @@ export function PublishedReportPage({
 		new Date(publishedAt),
 	);
 	const logoUrl = snapshot.school?.logo_storage_key
-		? `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001"}/api/reports/${id}/published-logo`
+		? `${API_URL}/api/reports/${id}/published-logo`
 		: null;
 	return (
 		<>

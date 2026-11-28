@@ -107,6 +107,8 @@ export function StaffFormDialog({
 					<input
 						required={creating}
 						minLength={8}
+						pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,}"
+						title="Gunakan minimal 8 karakter dengan setidaknya satu huruf dan satu angka."
 						name="password"
 						type="password"
 						autoComplete="new-password"

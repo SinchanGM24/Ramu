@@ -9,6 +9,8 @@ import type { ProgressItem } from "../types";
 import { getReportDestination, pageSize, statusCopy } from "../utils";
 
 type Props = {
+	classes: { id: string; name: string }[];
+	classGroupId: string;
 	counts: {
 		total: number;
 		notCreated: number;
@@ -18,24 +20,34 @@ type Props = {
 		published: number;
 	};
 	items: ProgressItem[];
+	creatingStudentId: string | null;
+	error: boolean;
 	loading: boolean;
 	page: number;
 	search: string;
 	total: number;
 	onCreateDraft: (studentId: string) => void;
+	onClassGroupIdChange: (value: string) => void;
 	onPageChange: (page: number) => void;
+	onRetry: () => void;
 	onSearchChange: (value: string) => void;
 };
 
 export function ReportProgressList({
+	classes,
+	classGroupId,
 	counts,
+	creatingStudentId,
+	error,
 	items,
 	loading,
 	page,
 	search,
 	total,
 	onCreateDraft,
+	onClassGroupIdChange,
 	onPageChange,
+	onRetry,
 	onSearchChange,
 }: Props) {
 	return (
@@ -52,7 +64,7 @@ export function ReportProgressList({
 					{counts.notCreated + counts.draft} murid
 				</div>
 			</div>
-			<div className="px-5 py-4 sm:px-6">
+			<div className="grid gap-3 px-5 py-4 sm:px-6 md:grid-cols-[minmax(0,1fr)_240px]">
 				<label className="relative block">
 					<span className="sr-only">Cari nama murid</span>
 					<Search
@@ -65,6 +77,21 @@ export function ReportProgressList({
 						placeholder="Cari nama murid"
 						className="w-full rounded-xl border border-[#dfe3d9] bg-[#fffefa] py-2.5 pl-10 pr-3 text-sm text-[#17251b] outline-none transition placeholder:text-[#899188] focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
 					/>
+				</label>
+				<label>
+					<span className="sr-only">Filter kelas</span>
+					<select
+						value={classGroupId}
+						onChange={(event) => onClassGroupIdChange(event.target.value)}
+						className="w-full rounded-xl border border-[#dfe3d9] bg-[#fffefa] px-3 py-2.5 text-sm text-[#17251b]"
+					>
+						<option value="">Semua kelas</option>
+						{classes.map((item) => (
+							<option key={item.id} value={item.id}>
+								{item.name}
+							</option>
+						))}
+					</select>
 				</label>
 			</div>
 			<div className="hidden border-t border-[#edf0e8] md:block">
@@ -90,6 +117,15 @@ export function ReportProgressList({
 									Memuat raport murid…
 								</td>
 							</tr>
+						) : error ? (
+							<tr>
+								<td colSpan={4} className="px-5 py-10 text-center text-red-700">
+									Daftar raport belum dapat dimuat.{" "}
+									<button type="button" className="font-semibold underline" onClick={onRetry}>
+										Coba lagi
+									</button>
+								</td>
+							</tr>
 						) : !items.length ? (
 							<tr>
 								<td colSpan={4} className="px-5 py-12 text-center text-[#68746a]">
@@ -107,6 +143,9 @@ export function ReportProgressList({
 										<td className="px-5 py-4 font-semibold text-[#17251b] sm:px-6">
 											<p className="truncate" title={item.name}>
 												{item.name}
+											</p>
+											<p className="mt-1 text-xs font-normal text-[#637065]">
+												{item.class_name || "Kelas belum tersedia"}
 											</p>
 											{item.status === "REVISION_REQUIRED" ? (
 												<ReportRevisionNote compact note={item.revision_note} />
@@ -131,7 +170,12 @@ export function ReportProgressList({
 													<Button variant="secondary">{next.label}</Button>
 												</Link>
 											) : (
-												<Button onClick={() => onCreateDraft(item.id)}>Buat draf</Button>
+												<Button
+													disabled={Boolean(creatingStudentId)}
+													onClick={() => onCreateDraft(item.id)}
+												>
+													{creatingStudentId === item.id ? "Menyiapkan…" : "Buat draf"}
+												</Button>
 											)}
 										</td>
 									</tr>
@@ -144,6 +188,13 @@ export function ReportProgressList({
 			<div className="space-y-3 border-t border-[#edf0e8] p-4 md:hidden">
 				{loading ? (
 					<p className="py-6 text-center text-sm text-[#68746a]">Memuat raport murid…</p>
+				) : error ? (
+					<p role="alert" className="py-6 text-center text-sm text-red-700">
+						Daftar raport belum dapat dimuat.{" "}
+						<button type="button" className="font-semibold underline" onClick={onRetry}>
+							Coba lagi
+						</button>
+					</p>
 				) : !items.length ? (
 					<p className="py-8 text-center text-sm text-[#68746a]">
 						Tidak ada murid yang cocok dengan pencarian.
@@ -159,6 +210,9 @@ export function ReportProgressList({
 								<div className="flex items-start justify-between gap-3">
 									<div>
 										<h3 className="font-semibold text-[#17251b]">{item.name}</h3>
+										<p className="mt-1 text-xs text-[#637065]">
+											{item.class_name || "Kelas belum tersedia"}
+										</p>
 										{item.status === "REVISION_REQUIRED" ? (
 											<ReportRevisionNote compact note={item.revision_note} />
 										) : null}
@@ -182,8 +236,12 @@ export function ReportProgressList({
 												</Button>
 											</Link>
 										) : (
-											<Button className="w-full" onClick={() => onCreateDraft(item.id)}>
-												Buat draf
+											<Button
+												className="w-full"
+												disabled={Boolean(creatingStudentId)}
+												onClick={() => onCreateDraft(item.id)}
+											>
+												{creatingStudentId === item.id ? "Menyiapkan…" : "Buat draf"}
 											</Button>
 										)}
 									</div>

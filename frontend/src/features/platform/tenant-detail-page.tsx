@@ -10,6 +10,7 @@ import { ConfirmationDialog } from "@/components/shared/confirmation-dialog";
 import { api } from "@/lib/api";
 import { TenantAdminPasswordDialog } from "./components/tenant-admin-password-dialog";
 import { PlatformPageHeader } from "./components/platform-page-header";
+import { TenantAccounts } from "./components/tenant-accounts";
 import type { TenantDetail } from "./types";
 
 const subscriptionPlanLabel: Record<string, string> = {
@@ -28,6 +29,7 @@ const subscriptionStatusLabel: Record<string, string> = {
 };
 
 export function TenantDetailPage({ id }: { id: string }) {
+	const [showAccounts, setShowAccounts] = useState(false);
 	const queryClient = useQueryClient();
 	const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
 	const [isSavingPassword, setIsSavingPassword] = useState(false);
@@ -253,6 +255,15 @@ export function TenantDetailPage({ id }: { id: string }) {
 							<p className="mt-1 text-2xl font-bold">{data.studentCount}</p>
 						</div>
 					</div>
+					<Button
+						type="button"
+						variant="secondary"
+						className="mt-4"
+						onClick={() => setShowAccounts(!showAccounts)}
+					>
+						{showAccounts ? "Tutup daftar akun" : "Lihat akun"}
+					</Button>
+					{showAccounts ? <TenantAccounts schoolId={id} /> : null}
 				</Card>
 			</div>
 		</>

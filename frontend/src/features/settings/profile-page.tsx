@@ -18,7 +18,8 @@ export function ProfilePage() {
 	const router = useRouter();
 	const queryClient = useQueryClient();
 	const profile = useQuery({ queryKey: ["profile"], queryFn: () => api<Profile>("/auth/profile") });
-	const [mustChangePassword, setMustChangePassword] = useState(false);
+	const session = useQuery(authSessionQueryOptions);
+	const mustChangePassword = session.data?.mustChangePassword === true;
 	const [message, setMessage] = useState("");
 	const [error, setError] = useState("");
 	const [saving, setSaving] = useState(false);
@@ -27,14 +28,14 @@ export function ProfilePage() {
 	useEffect(() => {
 		const forcedPasswordChange =
 			new URLSearchParams(window.location.search).get("gantiSandi") === "1";
-		setMustChangePassword(forcedPasswordChange);
 		setSensitiveFieldsUnlocked(forcedPasswordChange);
 	}, []);
 
 	async function save(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		if (saving) return;
-		const data = new FormData(event.currentTarget);
+		const form = event.currentTarget;
+		const data = new FormData(form);
 		const password = String(data.get("newAccountPassword") || "");
 		const passwordConfirmation = String(data.get("newAccountPasswordConfirmation") || "");
 		const currentPassword = String(data.get("currentAccountPassword") || "");
@@ -49,6 +50,7 @@ export function ProfilePage() {
 			return;
 		}
 		setSaving(true);
+		let saved = false;
 		try {
 			await api("/auth/profile", {
 				method: "PATCH",
@@ -60,19 +62,40 @@ export function ProfilePage() {
 					passwordConfirmation: passwordConfirmation || undefined,
 				}),
 			});
-			await queryClient.fetchQuery(authSessionQueryOptions);
+			saved = true;
+			form.reset();
+			await queryClient.cancelQueries({ queryKey: authSessionQueryOptions.queryKey });
+			await queryClient.invalidateQueries({
+				queryKey: authSessionQueryOptions.queryKey,
+				refetchType: "none",
+			});
+			const updatedSession = await queryClient.fetchQuery({
+				...authSessionQueryOptions,
+				staleTime: 0,
+			});
+			if (password && updatedSession.mustChangePassword) {
+				setError(
+					"Kata sandi tersimpan, tetapi status sesi masih memerlukan penggantian. Muat ulang halaman atau masuk kembali.",
+				);
+				return;
+			}
 			setMessage(
 				password
 					? "Kata sandi berhasil diganti. Anda dapat melanjutkan menggunakan RAMU."
 					: "Profil berhasil diperbarui.",
 			);
-			event.currentTarget.reset();
 			await profile.refetch();
 			if (mustChangePassword && password) {
 				router.replace("/app/dashboard");
 			}
 		} catch (reason) {
-			setError(reason instanceof Error ? reason.message : "Profil tidak dapat diperbarui.");
+			setError(
+				saved
+					? "Perubahan sudah disimpan, tetapi status sesi belum dapat diperiksa. Muat ulang halaman atau masuk kembali."
+					: reason instanceof Error
+						? reason.message
+						: "Profil tidak dapat diperbarui.",
+			);
 		} finally {
 			setSaving(false);
 		}
@@ -175,7 +198,7 @@ export function ProfilePage() {
 								<div>
 									<h3 className="font-semibold text-[#17251b]">Keamanan akun</h3>
 									<p className="mt-1 text-sm leading-6 text-[#68746a]">
-										Kosongkan seluruh kolom kata sandi jika tidak ingin mengubahnya.
+										Gunakan minimal 8 karakter, dengan setidaknya satu huruf dan satu angka.
 									</p>
 								</div>
 							</div>
@@ -199,6 +222,8 @@ export function ProfilePage() {
 									<input
 										name="newAccountPassword"
 										minLength={8}
+										pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,}"
+										title="Gunakan minimal 8 karakter dengan setidaknya satu huruf dan satu angka."
 										type="password"
 										autoComplete="off"
 										readOnly={!sensitiveFieldsUnlocked}
@@ -214,6 +239,8 @@ export function ProfilePage() {
 									<input
 										name="newAccountPasswordConfirmation"
 										minLength={8}
+										pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,}"
+										title="Gunakan minimal 8 karakter dengan setidaknya satu huruf dan satu angka."
 										type="password"
 										autoComplete="off"
 										readOnly={!sensitiveFieldsUnlocked}

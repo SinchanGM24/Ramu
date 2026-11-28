@@ -19,3 +19,7 @@ export type ParentReport = {
 	attendance?: { sick_days?: number; permission_days?: number; unexcused_days?: number } | null;
 	extracurricular?: { activity_name: string; grade: string }[];
 };
+export type ParentBook = {
+	studentName: string;
+	reports: { id: string; semester: string; academicYear: string; version: number }[];
+};

@@ -3,6 +3,10 @@
     {
       "path": "/api/internal/retention/cleanup",
       "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/internal/report-publications/recover",
+      "schedule": "0 4 * * *"
     }
   ],
   "functions": {

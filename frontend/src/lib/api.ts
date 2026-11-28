@@ -1,4 +1,4 @@
-const API_URL =
+export const API_URL =
 	process.env.NEXT_PUBLIC_API_URL ||
 	(process.env.NODE_ENV === "production" ? "" : "http://localhost:4001");
 const demoMode = process.env.NEXT_PUBLIC_DEMO_MODE === "true";

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { LayoutDashboard, School, Users } from "lucide-react";
+import { LayoutDashboard, School } from "lucide-react";
 import { api } from "@/lib/api";
 import { ApiError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,6 @@ import { PlatformMobileNavigation } from "./components/platform-mobile-navigatio
 const navigation = [
 	{ href: "/platform", label: "Ringkasan", icon: LayoutDashboard },
 	{ href: "/platform/tenants", label: "Tenant", icon: School },
-	{ href: "/platform/accounts", label: "Akun sekolah", icon: Users },
 ];
 
 function isNavigationActive(pathname: string, href: string) {
@@ -37,7 +36,11 @@ export function PlatformShell({ children }: { children: React.ReactNode }) {
 		retry: false,
 	});
 	useEffect(() => {
-		if (pathname !== "/platform/login" && session.isError) {
+		if (
+			pathname !== "/platform/login" &&
+			session.error instanceof ApiError &&
+			(session.error.status === 401 || session.error.status === 403)
+		) {
 			router.replace("/platform/login");
 			return;
 		}
@@ -48,10 +51,15 @@ export function PlatformShell({ children }: { children: React.ReactNode }) {
 		) {
 			router.replace("/platform/profile?gantiSandi=1");
 		}
-	}, [pathname, router, session.data?.mustChangePassword, session.isError]);
+	}, [pathname, router, session.data?.mustChangePassword, session.error]);
 
 	if (pathname === "/platform/login") return <>{children}</>;
-	if (session.isError) return null;
+	if (
+		session.error instanceof ApiError &&
+		(session.error.status === 401 || session.error.status === 403)
+	)
+		return null;
+	if (session.isError && !session.data) return null;
 
 	async function logout() {
 		setIsLoggingOut(true);
@@ -75,6 +83,7 @@ export function PlatformShell({ children }: { children: React.ReactNode }) {
 	return (
 		<div className="min-h-screen bg-[#eaf5ed] text-[#1d2921]">
 			<PlatformMobileNavigation
+				key={pathname}
 				pathname={pathname}
 				email={session.data?.email}
 				navigation={navigation}

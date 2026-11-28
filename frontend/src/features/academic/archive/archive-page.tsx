@@ -4,25 +4,15 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { History, Search } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { PaginationControls } from "@/components/shared/pagination-controls";
-import { Button } from "@/components/ui/button";
+import { PeriodFilters } from "@/components/shared/period-filters";
 import { Card } from "@/components/ui/card";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { api } from "@/lib/api";
 import { authSessionQueryOptions } from "@/features/auth/session";
-type Student = {
-	id: string;
-	name: string;
-	student_number?: string | null;
-	lifecycle_status: "ACTIVE" | "GRADUATED";
-};
-type History = {
-	id: string;
-	student_id?: string;
-	student_name: string;
-	action: string;
-	effective_on: string;
-	reason?: string | null;
-};
+import { ArchivedStudentsList } from "./components/archived-students-list";
+import { ArchiveHistoryList } from "./components/archive-history-list";
+import { ReverseGraduationDialog } from "./components/reverse-graduation-dialog";
+import type { ArchivedStudent, ArchiveHistory } from "./types";
 type Paginated<T> = { items: T[]; total: number; page: number; limit: number };
 
 const pageSize = 10;
@@ -32,14 +22,17 @@ export function ArchivePage() {
 		[search, setSearch] = useState(""),
 		[studentPage, setStudentPage] = useState(1),
 		[historyPage, setHistoryPage] = useState(1),
+		[month, setMonth] = useState(""),
+		[year, setYear] = useState(""),
 		[notice, setNotice] = useState(""),
 		[error, setError] = useState(""),
-		[reversingStudentId, setReversingStudentId] = useState<string | null>(null);
+		[reversingStudentId, setReversingStudentId] = useState<string | null>(null),
+		[selectedStudent, setSelectedStudent] = useState<ArchivedStudent | null>(null);
 	const debouncedSearch = useDebouncedValue(search);
 	const students = useQuery({
 		queryKey: ["students", "archive", studentPage, debouncedSearch],
 		queryFn: ({ signal }) =>
-			api<Paginated<Student>>(
+			api<Paginated<ArchivedStudent>>(
 				`/students?page=${studentPage}&limit=${pageSize}&lifecycleStatus=GRADUATED&search=${encodeURIComponent(debouncedSearch)}`,
 				{ signal },
 			),
@@ -47,10 +40,10 @@ export function ArchivePage() {
 	const session = useQuery(authSessionQueryOptions);
 	const canReverseGraduation = session.data?.role === "SCHOOL_ADMIN";
 	const history = useQuery({
-		queryKey: ["lifecycle", "history", historyPage, debouncedSearch],
+		queryKey: ["lifecycle", "history", historyPage, debouncedSearch, month, year],
 		queryFn: ({ signal }) =>
-			api<Paginated<History>>(
-				`/lifecycle/history?page=${historyPage}&limit=${pageSize}&search=${encodeURIComponent(debouncedSearch)}&actions=GRADUATED,GRADUATION_REVERSED`,
+			api<Paginated<ArchiveHistory>>(
+				`/lifecycle/history?page=${historyPage}&limit=${pageSize}&search=${encodeURIComponent(debouncedSearch)}&actions=GRADUATED,GRADUATION_REVERSED${month ? `&month=${month}` : ""}${year ? `&year=${year}` : ""}`,
 				{ signal },
 			),
 	});
@@ -60,22 +53,26 @@ export function ArchivePage() {
 		setStudentPage(1);
 		setHistoryPage(1);
 	}, [debouncedSearch]);
-	async function reverse(studentId: string) {
+	async function reverse(studentId: string, reason: string) {
 		if (reversingStudentId) return;
-		const reason = window.prompt("Tuliskan alasan pembatalan kelulusan.");
-		if (!reason?.trim()) return;
 		setError("");
+		setNotice("");
 		setReversingStudentId(studentId);
 		try {
 			await api("/lifecycle/graduations/reverse", {
 				method: "POST",
 				body: JSON.stringify({
 					studentId,
-					effectiveOn: new Date().toISOString().slice(0, 10),
+					effectiveOn: new Intl.DateTimeFormat("en-CA", {
+						year: "numeric",
+						month: "2-digit",
+						day: "2-digit",
+					}).format(new Date()),
 					reason,
 				}),
 			});
 			setNotice("Kelulusan dibatalkan dan murid kembali aktif.");
+			setSelectedStudent(null);
 			await Promise.all([
 				qc.invalidateQueries({ queryKey: ["students"] }),
 				qc.invalidateQueries({ queryKey: ["lifecycle", "history"] }),
@@ -93,13 +90,19 @@ export function ArchivePage() {
 				title="Arsip"
 				description="Riwayat murid yang telah dinyatakan lulus tetap tersimpan bersama riwayat akademiknya."
 			/>
-			{error && (
-				<p className="mb-4 rounded-xl border border-red-100 bg-red-50 p-3 text-sm text-red-700">
+			{error && !selectedStudent && (
+				<p
+					role="alert"
+					className="mb-4 rounded-xl border border-red-100 bg-red-50 p-3 text-sm text-red-700"
+				>
 					{error}
 				</p>
 			)}
 			{notice && (
-				<p className="mb-4 rounded-xl border border-emerald-100 bg-emerald-50 p-3 text-sm text-emerald-700">
+				<p
+					role="status"
+					className="mb-4 rounded-xl border border-emerald-100 bg-emerald-50 p-3 text-sm text-emerald-700"
+				>
 					{notice}
 				</p>
 			)}
@@ -128,34 +131,17 @@ export function ArchivePage() {
 						className="w-full rounded-xl border border-[#dfe2d6] bg-white py-3 pl-9 pr-3 text-sm outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-50"
 					/>
 				</label>
-				<div className="mt-4 space-y-2">
-					{archived.length ? (
-						archived.map((x) => (
-							<div
-								key={x.id}
-								className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e7e7dc] bg-[#f7f7f1] p-4 text-sm"
-							>
-								<span>
-									<b className="text-brand-950">{x.name}</b>
-									<span className="ml-2 text-[#637065]">
-										{x.student_number || "Tanpa nomor induk"}
-									</span>
-								</span>
-								{canReverseGraduation && (
-									<Button
-										variant="secondary"
-										disabled={Boolean(reversingStudentId)}
-										onClick={() => void reverse(x.id)}
-									>
-										{reversingStudentId === x.id ? "Membatalkan…" : "Batalkan kelulusan"}
-									</Button>
-								)}
-							</div>
-						))
-					) : (
-						<p className="py-8 text-center text-sm text-[#637065]">Belum ada murid dalam Arsip.</p>
-					)}
-				</div>
+				<ArchivedStudentsList
+					students={archived}
+					loading={students.isLoading}
+					error={students.isError}
+					canReverse={canReverseGraduation}
+					onRetry={() => void students.refetch()}
+					onReverse={(student) => {
+						setError("");
+						setSelectedStudent(student);
+					}}
+				/>
 				<PaginationControls
 					page={studentPage}
 					pageSize={pageSize}
@@ -163,6 +149,20 @@ export function ArchivePage() {
 					onPageChange={setStudentPage}
 				/>
 			</Card>
+			{selectedStudent ? (
+				<ReverseGraduationDialog
+					student={selectedStudent}
+					pending={Boolean(reversingStudentId)}
+					error={error}
+					onClose={() => {
+						if (!reversingStudentId) {
+							setSelectedStudent(null);
+							setError("");
+						}
+					}}
+					onSubmit={(reason) => void reverse(selectedStudent.id, reason)}
+				/>
+			) : null}
 			<Card className="mt-5">
 				<div className="flex items-center gap-3">
 					<span className="grid size-10 place-items-center rounded-2xl bg-brand-50 text-brand-700">
@@ -173,18 +173,24 @@ export function ArchivePage() {
 						<p className="mt-1 text-sm text-[#637065]">Catatan kelulusan dan pembatalannya.</p>
 					</div>
 				</div>
-				<div className="mt-3 space-y-2">
-					{history.data?.items.map((x) => (
-						<div key={x.id} className="rounded-xl border border-[#e7e7dc] bg-[#f7f7f1] p-3 text-sm">
-							<b className="text-brand-950">{x.student_name}</b>
-							<span className="ml-2 text-[#637065]">
-								{x.action === "GRADUATED" ? "Dinyatakan lulus" : "Kelulusan dibatalkan"} ·{" "}
-								{x.effective_on}
-							</span>
-							{x.reason && <p className="mt-1 text-[#4e5c50]">{x.reason}</p>}
-						</div>
-					))}
-				</div>
+				<PeriodFilters
+					month={month}
+					year={year}
+					onMonthChange={(value) => {
+						setMonth(value);
+						setHistoryPage(1);
+					}}
+					onYearChange={(value) => {
+						setYear(value);
+						setHistoryPage(1);
+					}}
+				/>
+				<ArchiveHistoryList
+					entries={history.data?.items ?? []}
+					loading={history.isLoading}
+					error={history.isError}
+					onRetry={() => void history.refetch()}
+				/>
 				<PaginationControls
 					page={historyPage}
 					pageSize={pageSize}

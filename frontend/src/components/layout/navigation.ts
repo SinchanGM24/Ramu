@@ -1,4 +1,13 @@
-import { BookOpen, ClipboardList, LayoutDashboard, School, UserCircle, Users } from "lucide-react";
+import {
+	BarChart3,
+	BookOpen,
+	ClipboardList,
+	History,
+	LayoutDashboard,
+	School,
+	UserCircle,
+	Users,
+} from "lucide-react";
 export type AppRole = "SCHOOL_ADMIN" | "TEACHER" | "PRINCIPAL";
 export const navigation = [
 	{
@@ -31,6 +40,18 @@ export const mobileNavigation = [
 	},
 ];
 export const academicNavigation = [
+	{
+		href: "/app/activity",
+		label: "Riwayat aktivitas",
+		icon: History,
+		roles: ["SCHOOL_ADMIN"] as AppRole[],
+	},
+	{
+		href: "/app/analytics",
+		label: "Analitik",
+		icon: BarChart3,
+		roles: ["SCHOOL_ADMIN", "PRINCIPAL"] as AppRole[],
+	},
 	{
 		href: "/app/academic/students",
 		label: "Siswa",
