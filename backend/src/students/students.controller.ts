@@ -523,7 +523,7 @@ export class StudentsController {
       )
     ).rows[0];
     await client.query(
-      "INSERT INTO student_enrollments(school_id,student_id,academic_year_id,class_period_id) VALUES($1,$2,$3,$4)",
+      "INSERT INTO student_enrollments(school_id,student_id,academic_year_id,class_period_id,effective_start_on) VALUES($1,$2,$3,$4,CURRENT_DATE)",
       [schoolId, studentId, year.id, period.id],
     );
   }
