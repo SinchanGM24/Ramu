@@ -4,6 +4,51 @@ import { ParentController } from "../src/parent/parent.controller";
 import { RequestRateLimiter } from "../src/common/request-rate-limiter";
 
 describe("ParentController", () => {
+  it("rate limits repeated failed book verification before querying again", async () => {
+    let queries = 0;
+    const controller = new ParentController(
+      { query: async () => { queries += 1; return { rows: [{ opened: false }] }; } } as never,
+      {} as never,
+      new RequestRateLimiter(),
+    );
+    const request = { ip: "203.0.113.6" } as never;
+    const reply = { setCookie: () => undefined } as never;
+    const body = { studentNumber: "123", token: "a".repeat(43) };
+    for (let attempt = 0; attempt < 30; attempt += 1)
+      await expect(controller.verifyBook(body, reply, request)).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(controller.verifyBook(body, reply, request)).rejects.toMatchObject({ status: 429 });
+    expect(queries).toBe(30);
+  });
+  it("does not issue a book session when the number or token is invalid", async () => {
+    let cookieSet = false;
+    const controller = new ParentController(
+      { query: async () => ({ rows: [{ opened: false }] }) } as never,
+      {} as never,
+      new RequestRateLimiter(),
+    );
+    await expect(controller.verifyBook(
+      { studentNumber: "123", token: "a".repeat(43) },
+      { setCookie: () => { cookieSet = true; } } as never,
+      { ip: "203.0.113.5" } as never,
+    )).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(cookieSet).toBe(false);
+  });
+
+  it("uses a short-lived httpOnly cookie for a successfully verified book", async () => {
+    let cookieOptions: Record<string, unknown> | undefined;
+    const controller = new ParentController(
+      { query: async () => ({ rows: [{ opened: true }] }) } as never,
+      {} as never,
+      new RequestRateLimiter(),
+    );
+    await controller.verifyBook(
+      { studentNumber: "123", token: "a".repeat(43) },
+      { setCookie: (_name: string, _value: string, options: Record<string, unknown>) => { cookieOptions = options; } } as never,
+      { ip: "203.0.113.5" } as never,
+    );
+    expect(cookieOptions).toMatchObject({ httpOnly: true, sameSite: "lax", path: "/api/parent/book" });
+    expect((cookieOptions?.expires as Date).getTime() - Date.now()).toBeLessThanOrEqual(30 * 60_000);
+  });
   it("limits repeated PIN verification before another database verification runs", async () => {
     let verificationCount = 0;
     const controller = new ParentController(

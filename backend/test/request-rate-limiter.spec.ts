@@ -10,6 +10,12 @@ import {
 } from "../src/common/request-rate-limiter";
 
 describe("RequestRateLimiter", () => {
+  it("refuses to start in production without a shared rate-limit store", () => {
+    expect(() => new RequestRateLimiter({ NODE_ENV: "production" })).toThrow(
+      "RATE_LIMIT_REDIS_URL wajib diatur di production",
+    );
+    expect(() => new RequestRateLimiter({ NODE_ENV: "development" })).not.toThrow();
+  });
   it("allows normal requests, then rejects only after the configured limit", async () => {
     const limiter = RequestRateLimiter.withClock(() => 1_000);
     const rule = { key: "login:opaque-key", limit: 3, windowMs: 60_000 };

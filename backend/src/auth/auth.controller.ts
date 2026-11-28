@@ -16,6 +16,7 @@ import { z } from "zod";
 import { DatabaseService } from "../database/database.service";
 import { AuditService } from "../audit/audit.service";
 import { AuthService, Role } from "./auth.service";
+import { passwordSchema } from "./password-policy";
 import {
   rateLimitFingerprint,
   RequestRateLimiter,
@@ -30,9 +31,9 @@ const profileSchema = z
   .object({
     name: z.string().trim().min(2).max(120),
     phone: z.string().trim().max(40).optional(),
-    password: z.string().min(8).max(128).optional(),
+    password: passwordSchema.optional(),
     currentPassword: z.string().min(1).max(128).optional(),
-    passwordConfirmation: z.string().min(8).max(128).optional(),
+    passwordConfirmation: passwordSchema.optional(),
   })
   .superRefine((input, context) => {
     if (!input.password) return;

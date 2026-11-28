@@ -30,7 +30,7 @@ describe("StaffController password reset", () => {
 
     await expect(
       controller.update({} as never, "teacher-a", {
-        password: "kata-sandi-baru",
+        password: "kata-sandi-baru1",
       }),
     ).resolves.toEqual({ ok: true });
 

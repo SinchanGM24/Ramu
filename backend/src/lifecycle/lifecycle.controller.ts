@@ -15,27 +15,28 @@ import { z } from "zod";
 import { AuditService } from "../audit/audit.service";
 import { AuthService, type AuthContext } from "../auth/auth.service";
 import { DatabaseService } from "../database/database.service";
+import { periodFilterSchema } from "../common/period-filter";
 
 const date = z.string().date();
 const transferItem = z.object({
-  studentId: z.string().uuid(),
-  targetClassGroupId: z.string().uuid(),
+  studentId: z.string().guid(),
+  targetClassGroupId: z.string().guid(),
   effectiveOn: date,
   reason: z.string().trim().max(1000).optional(),
 });
 const transferSchema = z.object({
   items: z.array(transferItem).min(1).max(200),
   reason: z.string().trim().max(1000).optional(),
-  resubmittedFromRequestId: z.string().uuid().optional(),
+  resubmittedFromRequestId: z.string().guid().optional(),
 });
 const graduationSchema = z.object({
-  studentIds: z.array(z.string().uuid()).min(1).max(200),
+  studentIds: z.array(z.string().guid()).min(1).max(200),
   effectiveOn: date,
   reason: z.string().trim().max(1000).optional(),
-  resubmittedFromRequestId: z.string().uuid().optional(),
+  resubmittedFromRequestId: z.string().guid().optional(),
 });
 const reversalSchema = z.object({
-  studentId: z.string().uuid(),
+  studentId: z.string().guid(),
   effectiveOn: date,
   reason: z.string().trim().min(1).max(1000),
 });
@@ -62,30 +63,35 @@ export class LifecycleController {
     @Query("limit") limit = "10",
     @Query("search") search = "",
     @Query("actions") actions?: string,
+    @Query("month") month?: string,
+    @Query("year") year?: string,
   ) {
     const actor = this.auth.require(request, [
       "SCHOOL_ADMIN",
       "TEACHER",
       "PRINCIPAL",
     ]);
-    const safePage = Math.max(Number(page) || 1, 1);
-    const safeLimit = Math.min(Math.max(Number(limit) || 10, 1), 100);
+    const safePage = z.coerce.number().int().min(1).max(100000).parse(page);
+    const safeLimit = z.coerce.number().int().min(1).max(100).parse(limit);
+    const period = periodFilterSchema.parse({ month, year });
     const actionFilter = actions
       ?.split(",")
       .map((action) => action.trim())
       .filter(Boolean);
     const term = `%${search.trim()}%`;
     return this.db.transaction(async (c) => {
-      const base = `FROM student_lifecycle_events event JOIN students student ON student.id=event.student_id AND student.school_id=event.school_id JOIN lifecycle_operations operation ON operation.id=event.operation_id AND operation.school_id=event.school_id WHERE event.school_id=$1 AND ($2='' OR student.name ILIKE $3) AND ($4::text[] IS NULL OR event.action=ANY($4::text[]))`;
+      const base = `FROM student_lifecycle_events event JOIN students student ON student.id=event.student_id AND student.school_id=event.school_id JOIN lifecycle_operations operation ON operation.id=event.operation_id AND operation.school_id=event.school_id WHERE event.school_id=$1 AND ($2='' OR student.name ILIKE $3) AND ($4::text[] IS NULL OR event.action=ANY($4::text[])) AND ($6::int IS NULL OR (event.effective_on >= make_date($6,COALESCE($5,1),1) AND event.effective_on < make_date($6,COALESCE($5,1),1) + CASE WHEN $5::int IS NULL THEN interval '1 year' ELSE interval '1 month' END)) AND ($5::int IS NULL OR $6::int IS NOT NULL OR EXTRACT(MONTH FROM event.effective_on)=$5)`;
       const values = [
         actor.schoolId,
         search.trim(),
         term,
         actionFilter?.length ? actionFilter : null,
+        period.month ?? null,
+        period.year ?? null,
       ];
       const [items, total] = await Promise.all([
         c.query(
-          `SELECT event.*,student.name AS student_name,operation.operation_type,operation.actor_user_id ${base} ORDER BY event.effective_on DESC,event.created_at DESC LIMIT $5 OFFSET $6`,
+          `SELECT event.*,student.name AS student_name,operation.operation_type,operation.actor_user_id ${base} ORDER BY event.effective_on DESC,event.created_at DESC,event.id DESC LIMIT $7 OFFSET $8`,
           [...values, safeLimit, (safePage - 1) * safeLimit],
         ),
         c.query<{ total: number }>(

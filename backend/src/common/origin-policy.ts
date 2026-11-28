@@ -4,7 +4,9 @@ const unsafeMethods = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const sessionCookieNames = new Set([
   process.env.SESSION_COOKIE_NAME || "ramu_session",
   process.env.PLATFORM_SESSION_COOKIE_NAME || "ramu_platform_session",
+  "ramu_platform_device",
   "ramu_parent_session",
+  "ramu_book_session",
 ]);
 
 export function getTrustedOrigins(value = process.env.FRONTEND_ORIGIN) {

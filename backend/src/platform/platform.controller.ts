@@ -16,8 +16,14 @@ import {
 } from "@nestjs/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { randomInt } from "crypto";
 import { ensureDefaultTkFramework } from "../assessment/ensure-default-tk-framework";
 import { AuthService } from "../auth/auth.service";
+import { passwordSchema } from "../auth/password-policy";
+import { beginAuthenticatorEnrollment, confirmAuthenticatorEnrollment } from "./authenticator-enrollment";
+import { verifyPlatformAuthenticator } from "./authenticator-verification";
+import { isKnownPlatformDevice } from "./trusted-device-policy";
+import { newTrustedDeviceToken, trustedDeviceCookie, trustedDeviceLabel, trustedDeviceTokenHash } from "./trusted-device";
 import { DatabaseService } from "../database/database.service";
 import {
   rateLimitFingerprint,
@@ -30,14 +36,16 @@ const loginWindowMs = 15 * 60_000;
 const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
+  code: z.string().max(64).optional(),
+  trustDevice: z.boolean().optional(),
 });
 const platformProfileSchema = z
   .object({
     name: z.string().trim().min(2).max(120),
     phone: z.string().trim().max(40).optional(),
-    password: z.string().min(8).max(128).optional(),
+    password: passwordSchema.optional(),
     currentPassword: z.string().min(1).max(128).optional(),
-    passwordConfirmation: z.string().min(8).max(128).optional(),
+    passwordConfirmation: passwordSchema.optional(),
   })
   .superRefine((input, context) => {
     if (!input.password) return;
@@ -65,8 +73,8 @@ const createTenantSchema = z.object({
 });
 const tenantAdminPasswordSchema = z
   .object({
-    password: z.string().min(12).max(128),
-    passwordConfirmation: z.string().min(12).max(128),
+    password: passwordSchema,
+    passwordConfirmation: passwordSchema,
   })
   .refine((input) => input.password === input.passwordConfirmation, {
     path: ["passwordConfirmation"],
@@ -81,16 +89,17 @@ const pagingSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   query: z.string().trim().max(160).optional().default(""),
   status: optionalQueryValue(z.enum(["ACTIVE", "SUSPENDED"])),
-  schoolId: optionalQueryValue(z.string().uuid()),
+  schoolId: optionalQueryValue(z.string().guid()),
   role: optionalQueryValue(z.enum(["SCHOOL_ADMIN", "TEACHER", "PRINCIPAL"])),
 });
 
 const temporaryPassword = () => {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
-  const values = crypto.getRandomValues(new Uint8Array(12));
-  return Array.from(values, (value) => alphabet[value % alphabet.length]).join(
-    "",
-  );
+  let password: string;
+  do {
+    password = Array.from({ length: 12 }, () => alphabet[randomInt(alphabet.length)]).join("");
+  } while (!passwordSchema.safeParse(password).success);
+  return password;
 };
 
 @Controller("platform")
@@ -133,7 +142,114 @@ export class PlatformController {
       !(await this.auth.verifyPassword(user.password_hash, input.password))
     )
       throw new UnauthorizedException("Email atau kata sandi platform salah");
+    let recoveryUsed = false;
+    const encrypted = await this.db.query<{ ciphertext: string | null }>("SELECT platform_authenticator_ciphertext($1) AS ciphertext", [user.id]);
+    const ciphertext = encrypted.rows[0]?.ciphertext;
+    if (ciphertext) {
+      const trusted = await isKnownPlatformDevice({ userId: user.id, token: request.cookies?.[trustedDeviceCookie], store: {
+        isTrusted: async (id, hash) => (await this.db.query<{ ok: boolean }>("SELECT platform_is_trusted_device($1,$2) AS ok", [id, hash])).rows[0].ok,
+      } });
+      if (!trusted) {
+        if (!input.code) return { requiresAuthenticator: true };
+        const verified = await this.verifyAuthenticator(user.id, request.ip ?? "unknown", input.code);
+        if (!verified) throw new UnauthorizedException("Kode autentikator atau kode pemulihan tidak valid.");
+        recoveryUsed = verified === "recovery";
+        if (input.trustDevice) {
+          const token = newTrustedDeviceToken();
+          const label = trustedDeviceLabel(typeof request.headers?.["user-agent"] === "string" ? request.headers["user-agent"] : undefined);
+          await this.db.query("SELECT platform_add_trusted_device($1,$2,$3)", [user.id, trustedDeviceTokenHash(token), label]);
+          reply.setCookie(trustedDeviceCookie, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 2147483647 });
+        }
+      }
+    }
     await this.auth.createPlatformSession(user.id, reply);
+    return recoveryUsed ? { ok: true, recoveryUsed: true } : { ok: true };
+  }
+
+  private async verifyAuthenticator(userId: string, ip: string, code: string) {
+    return verifyPlatformAuthenticator({ userId, ip, code, encryptionKey: process.env.PLATFORM_AUTHENTICATOR_KEY, limiter: this.rateLimiter,
+      store: {
+        getCiphertext: async (id) => (await this.db.query<{ ciphertext: string | null }>("SELECT platform_authenticator_ciphertext($1) AS ciphertext", [id])).rows[0]?.ciphertext ?? null,
+        consumeCounter: async (id, value, counter) => (await this.db.query<{ ok: boolean }>("SELECT platform_consume_authenticator_counter($1,$2,$3) AS ok", [id, value, counter])).rows[0].ok,
+        consumeRecoveryCode: async (id, hash) => (await this.db.query<{ ok: boolean }>("SELECT platform_consume_recovery_code($1,$2) AS ok", [id, hash])).rows[0].ok,
+      },
+    });
+  }
+
+  private async verifyCurrentPassword(userId: string, password: string) {
+    const result = await this.db.query<{ password_hash: string }>("SELECT password_hash FROM users WHERE id=$1", [userId]);
+    if (!result.rows[0] || !await this.auth.verifyPassword(result.rows[0].password_hash, password)) throw new UnauthorizedException("Kata sandi saat ini tidak sesuai.");
+  }
+
+  @Get("authenticator")
+  async authenticatorStatus(@Req() request: FastifyRequest) {
+    const actor = this.auth.requirePlatform(request);
+    const result = await this.db.query<{ ciphertext: string | null }>("SELECT platform_authenticator_ciphertext($1) AS ciphertext", [actor.userId]);
+    return { enabled: Boolean(result.rows[0]?.ciphertext), configured: Boolean(process.env.PLATFORM_AUTHENTICATOR_KEY) };
+  }
+
+  @Post("authenticator/start")
+  async authenticatorStart(@Req() request: FastifyRequest, @Body() body: unknown) {
+    const actor = this.auth.requirePlatform(request);
+    const input = z.object({ password: z.string().min(1).max(128) }).parse(body);
+    await this.rateLimiter.assert({ key: `platform-setup:${rateLimitFingerprint(actor.userId)}`, limit: 8, windowMs: loginWindowMs });
+    await this.verifyCurrentPassword(actor.userId, input.password);
+    const status = await this.authenticatorStatus(request);
+    if (status.enabled) throw new ConflictException("Autentikator sudah aktif.");
+    if (!status.configured) throw new BadRequestException("Kunci keamanan autentikator belum dikonfigurasi.");
+    return beginAuthenticatorEnrollment({ userId: actor.userId, sessionId: actor.sessionId, email: actor.email, encryptionKey: process.env.PLATFORM_AUTHENTICATOR_KEY });
+  }
+
+  @Post("authenticator/confirm")
+  async authenticatorConfirm(@Req() request: FastifyRequest, @Body() body: unknown, @Res({ passthrough: true }) reply: FastifyReply) {
+    const actor = this.auth.requirePlatform(request);
+    const input = z.object({ pending: z.string().min(1).max(4096), code: z.string().regex(/^\d{6}$/) }).parse(body);
+    await this.rateLimiter.assert({ key: `platform-setup-confirm:${rateLimitFingerprint(actor.userId)}`, limit: 8, windowMs: loginWindowMs });
+    let result;
+    try {
+      result = await confirmAuthenticatorEnrollment({ userId: actor.userId, sessionId: actor.sessionId, pending: input.pending, code: input.code, encryptionKey: process.env.PLATFORM_AUTHENTICATOR_KEY,
+        save: async (id, value, counter, hashes) => (await this.db.query<{ ok: boolean }>("SELECT platform_enroll_authenticator($1,$2,$3,$4,$5) AS ok", [id, actor.sessionId, value, counter, hashes])).rows[0].ok });
+    } catch (error) {
+      if (error instanceof Error && /authenticat|decrypt|unsupported/i.test(error.message)) throw new BadRequestException("Penyiapan tidak berlaku. Mulai kembali.");
+      throw error;
+    }
+    if (!result) throw new BadRequestException("Kode salah, penyiapan kedaluwarsa, atau autentikator sudah aktif.");
+    // Recovery codes must still be delivered if registering the current browser fails.
+    let trustedDevice = false;
+    try {
+      const token = newTrustedDeviceToken();
+      const label = trustedDeviceLabel(typeof request.headers?.["user-agent"] === "string" ? request.headers["user-agent"] : undefined);
+      await this.db.query("SELECT platform_add_trusted_device($1,$2,$3)", [actor.userId, trustedDeviceTokenHash(token), label]);
+      reply.setCookie(trustedDeviceCookie, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 2147483647 });
+      trustedDevice = true;
+    } catch {
+      // The user can still register the browser on the next successful login.
+    }
+    return { ...result, trustedDevice };
+  }
+
+  @Post("authenticator/disable")
+  async authenticatorDisable(@Req() request: FastifyRequest, @Body() body: unknown) {
+    const actor = this.auth.requirePlatform(request);
+    const input = z.object({ password: z.string().min(1).max(128), code: z.string().min(1).max(64) }).parse(body);
+    await this.rateLimiter.assert({ key: `platform-disable:${rateLimitFingerprint(actor.userId)}`, limit: 8, windowMs: loginWindowMs });
+    await this.verifyCurrentPassword(actor.userId, input.password);
+    if (!await this.verifyAuthenticator(actor.userId, request.ip ?? "unknown", input.code)) throw new UnauthorizedException("Kode autentikator atau kode pemulihan tidak valid.");
+    await this.db.query("SELECT platform_disable_authenticator($1)", [actor.userId]);
+    return { ok: true };
+  }
+
+  @Get("authenticator/devices")
+  async authenticatorDevices(@Req() request: FastifyRequest) {
+    const actor = this.auth.requirePlatform(request);
+    return (await this.db.query("SELECT * FROM platform_list_trusted_devices($1)", [actor.userId])).rows;
+  }
+
+  @Post("authenticator/devices/:id/revoke")
+  async authenticatorRevokeDevice(@Req() request: FastifyRequest, @Param("id") id: string) {
+    const actor = this.auth.requirePlatform(request);
+    const result = await this.db.query<{ ok: boolean }>("SELECT platform_revoke_trusted_device($1,$2) AS ok", [actor.userId, z.string().guid().parse(id)]);
+    if (!result.rows[0]?.ok) throw new NotFoundException("Perangkat tidak ditemukan.");
     return { ok: true };
   }
 
@@ -246,7 +362,7 @@ export class PlatformController {
   @Get("tenants/:id")
   async tenant(@Req() request: FastifyRequest, @Param("id") id: string) {
     const actor = this.auth.requirePlatform(request);
-    const parsedId = z.string().uuid().parse(id);
+    const parsedId = z.string().guid().parse(id);
     const result = await this.db.query<{ tenant: unknown }>(
       "SELECT platform_tenant_detail($1,$2) AS tenant",
       [actor.userId, parsedId],
@@ -308,7 +424,7 @@ export class PlatformController {
       .parse(body);
     await this.db.query("SELECT platform_set_tenant_status($1,$2,$3)", [
       actor.userId,
-      z.string().uuid().parse(id),
+      z.string().guid().parse(id),
       input.status,
     ]);
   }
@@ -323,8 +439,8 @@ export class PlatformController {
   ) {
     const actor = this.auth.requirePlatform(request);
     const input = tenantAdminPasswordSchema.parse(body);
-    const schoolId = z.string().uuid().parse(id);
-    const parsedAdminUserId = z.string().uuid().parse(adminUserId);
+    const schoolId = z.string().guid().parse(id);
+    const parsedAdminUserId = z.string().guid().parse(adminUserId);
     const passwordHash = await this.auth.hashPassword(input.password);
     await this.db.query(
       "SELECT platform_set_tenant_admin_password($1,$2,$3,$4)",
@@ -362,7 +478,7 @@ export class PlatformController {
     const input = z.object({ isActive: z.boolean() }).parse(body);
     await this.db.query("SELECT platform_set_account_status($1,$2,$3)", [
       actor.userId,
-      z.string().uuid().parse(id),
+      z.string().guid().parse(id),
       input.isActive,
     ]);
   }
@@ -376,7 +492,7 @@ export class PlatformController {
     const actor = this.auth.requirePlatform(request);
     await this.db.query("SELECT platform_revoke_account_sessions($1,$2)", [
       actor.userId,
-      z.string().uuid().parse(id),
+      z.string().guid().parse(id),
     ]);
   }
 }

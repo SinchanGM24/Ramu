@@ -1,4 +1,6 @@
-import { Controller, Get, Req } from "@nestjs/common";
+import { Controller, Get, Query, Req } from "@nestjs/common";
+import { z } from "zod";
+import { periodFilterSchema } from "../common/period-filter";
 import type { FastifyRequest } from "fastify";
 import { AuthService, type AuthContext } from "../auth/auth.service";
 import { DatabaseService } from "../database/database.service";
@@ -21,6 +23,110 @@ export class DashboardController {
     private readonly auth: AuthService,
     private readonly db: DatabaseService,
   ) {}
+
+  @Get("onboarding")
+  async onboarding(@Req() request: FastifyRequest) {
+    const actor = this.auth.require(request, ["SCHOOL_ADMIN"]);
+    return this.db.transaction(async (client) => {
+      const result = await client.query<{
+        school_profile: boolean; academic_year: boolean; active_semester: boolean;
+        class_group: boolean; teacher_assignment: boolean; placed_student: boolean;
+      }>(
+        `SELECT
+          EXISTS(SELECT 1 FROM schools s WHERE s.id=$1 AND btrim(s.name)<>'' AND COALESCE(btrim(s.address),'')<>'') AS school_profile,
+          EXISTS(SELECT 1 FROM academic_years y WHERE y.school_id=$1 AND y.is_active) AS academic_year,
+          EXISTS(SELECT 1 FROM semesters s JOIN academic_years y ON y.id=s.academic_year_id AND y.school_id=s.school_id WHERE s.school_id=$1 AND y.is_active AND s.is_active) AS active_semester,
+          EXISTS(SELECT 1 FROM class_groups g WHERE g.school_id=$1 AND g.is_active) AS class_group,
+          EXISTS(SELECT 1 FROM teacher_class_assignments a JOIN class_periods p ON p.id=a.class_period_id AND p.school_id=a.school_id JOIN academic_years y ON y.id=p.academic_year_id AND y.school_id=p.school_id JOIN school_memberships m ON m.user_id=a.teacher_user_id AND m.school_id=a.school_id JOIN users u ON u.id=m.user_id AND u.is_active WHERE a.school_id=$1 AND a.ended_at IS NULL AND y.is_active AND m.is_active AND m.role='TEACHER') AS teacher_assignment,
+          EXISTS(SELECT 1 FROM student_enrollments e JOIN students s ON s.id=e.student_id AND s.school_id=e.school_id JOIN academic_years y ON y.id=e.academic_year_id AND y.school_id=e.school_id WHERE e.school_id=$1 AND y.is_active AND s.lifecycle_status='ACTIVE' AND e.effective_start_on<=CURRENT_DATE AND (e.effective_end_on IS NULL OR e.effective_end_on>CURRENT_DATE)) AS placed_student`,
+        [actor.schoolId],
+      );
+      const row = result.rows[0];
+      return {
+        schoolProfile: row.school_profile,
+        academicYear: row.academic_year,
+        activeSemester: row.active_semester,
+        classGroup: row.class_group,
+        teacherAssignment: row.teacher_assignment,
+        placedStudent: row.placed_student,
+      };
+    }, actor.schoolId);
+  }
+
+  @Get("analytics")
+  async analytics(@Req() request: FastifyRequest) {
+    const actor = this.auth.require(request, ["SCHOOL_ADMIN", "PRINCIPAL"]);
+    return this.db.transaction(async (client) => {
+      const semester = (await client.query<{ id: string; semester_name: string; year_name: string }>(
+        `SELECT s.id,s.name AS semester_name,y.name AS year_name FROM semesters s
+         JOIN academic_years y ON y.id=s.academic_year_id AND y.school_id=s.school_id
+         WHERE s.school_id=$1 AND s.is_active AND y.is_active LIMIT 1`, [actor.schoolId],
+      )).rows[0];
+      if (!semester) return { semester: null, classes: [], areas: [] };
+      const classes = await client.query(
+        `SELECT g.id,g.name,count(DISTINCT s.id)::int AS students,
+          count(DISTINCT s.id) FILTER (WHERE r.id IS NULL)::int AS not_created,
+          count(DISTINCT r.id) FILTER (WHERE r.status IN ('DRAFT','REVISION_REQUIRED'))::int AS draft,
+          count(DISTINCT r.id) FILTER (WHERE r.status IN ('SUBMITTED','IN_REVIEW'))::int AS review,
+          count(DISTINCT r.id) FILTER (WHERE r.status='APPROVED')::int AS approved,
+          count(DISTINCT r.id) FILTER (WHERE r.status='PUBLISHED')::int AS published
+         FROM class_periods p JOIN class_groups g ON g.id=p.class_group_id AND g.school_id=p.school_id
+         JOIN semesters sem ON sem.academic_year_id=p.academic_year_id AND sem.school_id=p.school_id AND sem.id=$2
+         LEFT JOIN student_enrollments e ON e.class_period_id=p.id AND e.school_id=p.school_id AND e.effective_start_on<=CURRENT_DATE AND (e.effective_end_on IS NULL OR e.effective_end_on>CURRENT_DATE)
+         LEFT JOIN students s ON s.id=e.student_id AND s.school_id=e.school_id AND s.lifecycle_status='ACTIVE'
+         LEFT JOIN reports r ON r.student_id=s.id AND r.school_id=s.school_id AND r.semester_id=sem.id
+         WHERE p.school_id=$1 AND g.is_active GROUP BY g.id,g.name ORDER BY g.name`,
+        [actor.schoolId, semester.id],
+      );
+      const areas = await client.query(
+        `SELECT a.name, option.code, count(*)::int AS total
+         FROM student_assessments assessment
+         JOIN students student ON student.id=assessment.student_id AND student.school_id=assessment.school_id AND student.lifecycle_status='ACTIVE'
+         JOIN indicators indicator ON indicator.id=assessment.indicator_id AND indicator.school_id=assessment.school_id
+         JOIN sub_areas subarea ON subarea.id=indicator.sub_area_id AND subarea.school_id=assessment.school_id
+         JOIN development_areas a ON a.id=subarea.development_area_id AND a.school_id=assessment.school_id
+         JOIN assessment_scale_options option ON option.id=assessment.scale_option_id AND option.school_id=assessment.school_id
+         WHERE assessment.school_id=$1 AND assessment.semester_id=$2
+         GROUP BY a.id,a.name,a.position,option.code,option.position ORDER BY a.position,option.position`,
+        [actor.schoolId, semester.id],
+      );
+      return { semester: { name: semester.semester_name, year: semester.year_name }, classes: classes.rows, areas: areas.rows };
+    }, actor.schoolId);
+  }
+
+  @Get("activity")
+  async activity(@Req() request: FastifyRequest, @Query("page") page = "1", @Query("month") month?: string, @Query("year") year?: string) {
+    const actor = this.auth.require(request, ["SCHOOL_ADMIN"]);
+    const safePage = z.coerce.number().int().min(1).max(100000).parse(page);
+    const period = periodFilterSchema.parse({ month, year });
+    const limit = 10;
+    return this.db.transaction(async (client) => {
+      const source = `FROM (
+        SELECT log.id,log.action,log.created_at,actor.name AS actor_name,student.name AS student_name,NULL::text AS reason
+        FROM audit_logs log LEFT JOIN users actor ON actor.id=log.actor_user_id
+        LEFT JOIN report_versions version ON log.action='report.published' AND version.id=log.entity_id AND version.school_id=log.school_id
+        LEFT JOIN reports report ON report.id=version.report_id AND report.school_id=version.school_id
+        LEFT JOIN student_report_books book ON log.action='report_book.token_changed' AND book.id=log.entity_id AND book.school_id=log.school_id
+        LEFT JOIN students student ON student.school_id=log.school_id AND student.id=CASE WHEN log.action='student.created' THEN log.entity_id ELSE COALESCE(report.student_id,book.student_id) END
+        WHERE log.school_id=$1 AND log.action IN ('student.created','teacher_class_assignment.created','teacher_class_assignment.ended','report.published','report_book.token_changed')
+        UNION ALL
+        SELECT event.id,event.action,event.created_at,actor.name,student.name,event.reason
+        FROM student_lifecycle_events event
+        JOIN students student ON student.id=event.student_id AND student.school_id=event.school_id
+        JOIN lifecycle_operations operation ON operation.id=event.operation_id AND operation.school_id=event.school_id
+        LEFT JOIN users actor ON actor.id=operation.actor_user_id
+        WHERE event.school_id=$1
+      ) activity WHERE ($3::int IS NULL OR (
+          created_at >= make_timestamptz($3,COALESCE($2,1),1,0,0,0,'Asia/Jakarta')
+          AND created_at < (make_date($3,COALESCE($2,1),1) + CASE WHEN $2::int IS NULL THEN interval '1 year' ELSE interval '1 month' END) AT TIME ZONE 'Asia/Jakarta'
+        )) AND ($2::int IS NULL OR $3::int IS NOT NULL OR EXTRACT(MONTH FROM created_at AT TIME ZONE 'Asia/Jakarta')=$2)`;
+      const [items,total] = await Promise.all([
+        client.query(`SELECT id,action,created_at,actor_name,student_name,reason ${source} ORDER BY created_at DESC,id DESC LIMIT $4 OFFSET $5`, [actor.schoolId,period.month ?? null,period.year ?? null,limit,(safePage-1)*limit]),
+        client.query<{ count: number }>(`SELECT count(*)::int AS count ${source}`, [actor.schoolId,period.month ?? null,period.year ?? null]),
+      ]);
+      return { items: items.rows, total: total.rows[0]?.count ?? 0, page: safePage, limit };
+    }, actor.schoolId);
+  }
 
   @Get("summary")
   async summary(@Req() request: FastifyRequest) {

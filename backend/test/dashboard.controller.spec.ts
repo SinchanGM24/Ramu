@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { UnauthorizedException } from "@nestjs/common";
 import { AuthService } from "../src/auth/auth.service";
 import { DashboardController } from "../src/dashboard/dashboard.controller";
 
@@ -54,6 +55,28 @@ function controllerFor(queries: Array<{ sql: string; values?: unknown[] }>) {
 }
 
 describe("DashboardController", () => {
+  it("rejects teachers from school-wide analytics", async () => {
+    const queries: Array<{ sql: string; values?: unknown[] }> = [];
+    await expect(controllerFor(queries).analytics(request("TEACHER"))).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(queries).toHaveLength(0);
+  });
+  it("restricts school activity history to the administrator", async () => {
+    const queries: Array<{ sql: string; values?: unknown[] }> = [];
+    await expect(controllerFor(queries).activity(request("TEACHER"))).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(controllerFor(queries).activity(request("PRINCIPAL"))).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(queries).toHaveLength(0);
+  });
+  it("restricts onboarding to the school admin and scopes its query to their school", async () => {
+    const queries: Array<{ sql: string; values?: unknown[] }> = [];
+    const controller = controllerFor(queries);
+    await expect(controller.onboarding(request("TEACHER"))).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(controller.onboarding(request("PRINCIPAL"))).rejects.toBeInstanceOf(UnauthorizedException);
+    await controller.onboarding(request("SCHOOL_ADMIN"));
+    expect(queries).toHaveLength(1);
+    expect(queries[0].values).toEqual(["school-1"]);
+    expect(queries[0].sql).toContain("e.school_id=$1");
+    expect(queries[0].sql).toContain("a.school_id=$1");
+  });
   it("limits teacher summary counts to the assigned classes in the current school", async () => {
     const queries: Array<{ sql: string; values?: unknown[] }> = [];
     const controller = controllerFor(queries);

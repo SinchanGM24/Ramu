@@ -17,7 +17,7 @@ import {
   Res,
 } from "@nestjs/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { createHash, randomBytes, randomInt, randomUUID } from "crypto";
+import { randomUUID } from "crypto";
 import { z } from "zod";
 import { DEFAULT_TK_TEMPLATE_NAME } from "../assessment/default-tk-template";
 import { assertTeacherActiveSemester } from "../academic/active-semester";
@@ -43,10 +43,10 @@ const transition = z
   .refine((input) => input.action !== "revision" || Boolean(input.note), {
     message: "Alasan revisi wajib diisi",
   });
-const reportAssessment = z.object({ scaleOptionId: z.string().uuid() });
+const reportAssessment = z.object({ scaleOptionId: z.string().guid() });
 const publicationJobInput = z.object({
-  reportIds: z.array(z.string().uuid()).min(1).max(100),
-  semesterId: z.string().uuid().optional(),
+  reportIds: z.array(z.string().guid()).min(1).max(100),
+  semesterId: z.string().guid().optional(),
 });
 const progressQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -56,11 +56,13 @@ const progressQuery = z.object({
   deliveryFilter: z
     .enum(["ALL", "NEEDS_DELIVERY", "OPENED", "FAILED"])
     .default("ALL"),
+  classGroupId: z.preprocess((value) => value === "" ? undefined : value, z.string().guid().optional()),
 });
 
 type ProgressRow = {
   id: string;
   name: string;
+  class_name?: string | null;
   report_id?: string | null;
   status?: string | null;
   submitted_at?: string | Date | null;
@@ -120,6 +122,7 @@ export class ReportsController implements OnModuleInit {
     @Query("search") search = "",
     @Query("view") view = "ALL",
     @Query("deliveryFilter") deliveryFilter = "ALL",
+    @Query("classGroupId") classGroupId?: string,
   ) {
     const actor = this.auth.require(request, ["SCHOOL_ADMIN", "TEACHER"]);
     const input = progressQuery.parse({
@@ -128,6 +131,7 @@ export class ReportsController implements OnModuleInit {
       search,
       view,
       deliveryFilter,
+      classGroupId,
     });
     return this.db.transaction(async (client) => {
       await assertTeacherActiveSemester(client, actor, semesterId);
@@ -157,7 +161,7 @@ export class ReportsController implements OnModuleInit {
               WHERE narrative.school_id=$4 AND framework.name=$3 AND framework.is_active AND btrim(narrative.content)<>''
               GROUP BY narrative.report_id
             ), progress_rows AS (
-            SELECT student.id,student.name,report.id AS report_id,report.status,
+            SELECT student.id,student.name,grouping.name AS class_name,report.id AS report_id,report.status,
               report.submitted_at,report.updated_at AS report_updated_at,
               (SELECT version.version_number
                FROM report_versions version
@@ -185,6 +189,8 @@ export class ReportsController implements OnModuleInit {
               CASE WHEN report.id IS NULL THEN 0 ELSE COALESCE(ROUND(100.0*(COALESCE(assessment_progress.assessment_count,0)+COALESCE(narrative_progress.narrative_count,0)+CASE WHEN attendance.id IS NULL THEN 0 ELSE 1 END)/NULLIF(framework_totals.indicator_count+framework_totals.narrative_count+1,0)),0)::int END AS completion_percent
             FROM student_enrollments enrollment
             JOIN students student ON student.id=enrollment.student_id AND student.school_id=enrollment.school_id
+            LEFT JOIN class_periods period ON period.id=enrollment.class_period_id AND period.school_id=enrollment.school_id
+            LEFT JOIN class_groups grouping ON grouping.id=period.class_group_id AND grouping.school_id=period.school_id
             JOIN semesters semester ON semester.id=$1 AND semester.school_id=enrollment.school_id
             LEFT JOIN reports report ON report.student_id=student.id AND report.semester_id=$1 AND report.school_id=enrollment.school_id
             LEFT JOIN assessment_progress ON assessment_progress.student_id=student.id
@@ -192,6 +198,7 @@ export class ReportsController implements OnModuleInit {
             LEFT JOIN attendance_summaries attendance ON attendance.student_id=student.id AND attendance.semester_id=$1 AND attendance.school_id=enrollment.school_id
             CROSS JOIN framework_totals
             WHERE enrollment.school_id=$4 AND enrollment.academic_year_id=semester.academic_year_id AND enrollment.effective_start_on<=CURRENT_DATE AND (enrollment.effective_end_on IS NULL OR enrollment.effective_end_on>CURRENT_DATE) AND student.lifecycle_status='ACTIVE'
+              AND ($10::uuid IS NULL OR period.class_group_id=$10)
               AND ($2::uuid IS NULL OR EXISTS (
                 SELECT 1
                 FROM teacher_class_assignments assignment
@@ -273,6 +280,7 @@ export class ReportsController implements OnModuleInit {
             input.deliveryFilter,
             input.limit,
             (input.page - 1) * input.limit,
+            input.classGroupId ?? null,
           ],
         )
       ).rows[0] as {
@@ -312,7 +320,7 @@ export class ReportsController implements OnModuleInit {
   ) {
     const actor = this.auth.require(request, ["SCHOOL_ADMIN"]);
     const input = z
-      .object({ semesterId: z.string().uuid() })
+      .object({ semesterId: z.string().guid() })
       .parse({ semesterId });
     return this.db.transaction(async (client) => {
       await assertTeacherActiveSemester(client, actor, input.semesterId);
@@ -332,7 +340,7 @@ export class ReportsController implements OnModuleInit {
     @Body() body: unknown,
   ) {
     const actor = this.auth.require(request, ["SCHOOL_ADMIN", "TEACHER"]);
-    const input = z.object({ semesterId: z.string().uuid() }).parse(body);
+    const input = z.object({ semesterId: z.string().guid() }).parse(body);
     return this.db.transaction(async (client) => {
       await assertTeacherActiveSemester(client, actor, input.semesterId);
       const enrollment = (
@@ -704,17 +712,6 @@ export class ReportsController implements OnModuleInit {
             ],
           )
         ).rows[0];
-        const token = randomBytes(32).toString("base64url"),
-          pin = randomInt(0, 1_000_000).toString().padStart(6, "0");
-        await client.query(
-          "INSERT INTO report_access(school_id,report_version_id,token_hash,pin_hash) VALUES($1,$2,$3,$4)",
-          [
-            actor.schoolId,
-            version.id,
-            createHash("sha256").update(token).digest("hex"),
-            createHash("sha256").update(pin).digest("hex"),
-          ],
-        );
         const deliveries = await client.query(
           "INSERT INTO report_deliveries(school_id,report_version_id,guardian_contact_id,recipient_phone) SELECT $1,$2,g.id,g.phone FROM guardian_contacts g WHERE g.school_id=$1 AND g.student_id=$3 AND g.is_active AND g.is_delivery_recipient RETURNING id",
           [actor.schoolId, version.id, preparation.report.student_id],
@@ -736,7 +733,6 @@ export class ReportsController implements OnModuleInit {
         );
         return {
           ...version,
-          parentAccess: { link: `/r/${token}`, pin },
           deliveryCount: deliveries.rowCount,
         };
       }, actor.schoolId);

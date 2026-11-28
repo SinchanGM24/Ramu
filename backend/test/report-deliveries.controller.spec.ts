@@ -22,260 +22,62 @@ const adminRequest = {
 } as never;
 
 describe("ReportDeliveriesController", () => {
-  it("scopes a teacher manual WhatsApp handoff to the authenticated school and report assignment", async () => {
+  it("rejects book sharing when the token or recipient does not match the student's book", async () => {
     const queries: Array<{ sql: string; values: unknown[] }> = [];
-    const auth = { require: (request: { auth: unknown }) => request.auth };
-    const db = {
-      transaction: async (
-        callback: (client: {
-          query: (
-            sql: string,
-            values: unknown[],
-          ) => Promise<{ rowCount: number; rows: unknown[] }>;
-        }) => Promise<unknown>,
-      ) =>
-        callback({
-          query: async (sql, values) => {
-            queries.push({ sql, values });
-            if (sql.includes("FROM report_deliveries delivery")) {
-              return {
-                rowCount: 1,
-                rows: [
-                  {
-                    guardian_name: "Ibu Alya",
-                    id: "delivery-a",
-                    recipient_phone: "081234567890",
-                    report_id: "report-a",
-                    report_version_id: "version-a",
-                    school_name: "TK Ceria",
-                    status: "QUEUED",
-                    student_name: "Alya",
-                  },
-                ],
-              };
-            }
-            if (sql.includes("assignment.school_id=$3")) {
-              return { rowCount: 1, rows: [{}] };
-            }
-            if (sql.includes("INSERT INTO report_access")) {
-              return { rowCount: 1, rows: [{ id: "access-a" }] };
-            }
-            return { rowCount: 1, rows: [{}] };
-          },
-        }),
-    };
-    const audit = { record: async () => undefined };
     const controller = new ReportDeliveriesController(
-      auth as never,
-      db as never,
-      audit as never,
-    );
-
-    const result = await controller.openWhatsApp(teacherRequest, "delivery-a");
-
-    expect(queries[0].sql).toContain("delivery.school_id=$2");
-    expect(queries[0].values).toEqual(["delivery-a", "school-a"]);
-    expect(
-      queries.some((query) => query.sql.includes("assignment.school_id=$3")),
-    ).toBe(true);
-    expect(result.whatsAppUrl).toContain("https://wa.me/6281234567890?");
-    expect(
-      queries.some((query) => query.sql.includes("status='SENT'")),
-    ).toBe(false);
-  });
-
-  it("rejects an invalid WhatsApp number before creating access credentials or changing delivery status", async () => {
-    const queries: Array<{ sql: string; values: unknown[] }> = [];
-    const auth = { require: (request: { auth: unknown }) => request.auth };
-    const db = {
-      transaction: async (
-        callback: (client: {
-          query: (
-            sql: string,
-            values: unknown[],
-          ) => Promise<{ rowCount: number; rows: unknown[] }>;
-        }) => Promise<unknown>,
-      ) =>
-        callback({
-          query: async (sql, values) => {
-            queries.push({ sql, values });
-            if (sql.includes("FROM report_deliveries delivery")) {
-              return {
-                rowCount: 1,
-                rows: [
-                  {
-                    guardian_name: "Ibu Alya",
-                    id: "delivery-a",
-                    recipient_phone: "123",
-                    report_id: "report-a",
-                    report_version_id: "version-a",
-                    school_name: "TK Ceria",
-                    status: "QUEUED",
-                    student_name: "Alya",
-                  },
-                ],
-              };
-            }
-            if (sql.includes("assignment.school_id=$3")) {
-              return { rowCount: 1, rows: [{}] };
-            }
-            return { rowCount: 1, rows: [{}] };
-          },
-        }),
-    };
-    const audit = { record: async () => undefined };
-    const controller = new ReportDeliveriesController(
-      auth as never,
-      db as never,
-      audit as never,
-    );
-
-    await expect(
-      controller.openWhatsApp(teacherRequest, "delivery-a"),
-    ).rejects.toThrow("Nomor WhatsApp wali tidak valid");
-    expect(
-      queries.some((query) => query.sql.includes("INSERT INTO report_access")),
-    ).toBe(false);
-    expect(
-      queries.some((query) => query.sql.includes("UPDATE report_deliveries")),
-    ).toBe(false);
-  });
-
-  it("revokes prior parent access and creates a new credential without changing the published report version", async () => {
-    const queries: Array<{ sql: string; values: unknown[] }> = [];
-    const auditEntries: unknown[] = [];
-    const auth = { require: (request: { auth: unknown }) => request.auth };
-    const db = {
-      transaction: async (
-        callback: (client: {
-          query: (
-            sql: string,
-            values: unknown[],
-          ) => Promise<{ rowCount: number; rows: unknown[] }>;
-        }) => Promise<unknown>,
-      ) =>
-        callback({
-          query: async (sql, values) => {
-            queries.push({ sql, values });
-            if (sql.includes("FROM report_deliveries delivery")) {
-              return {
-                rowCount: 1,
-                rows: [
-                  {
-                    guardian_name: "Ibu Alya",
-                    id: "delivery-a",
-                    recipient_phone: "081234567890",
-                    report_version_id: "version-a",
-                    school_name: "TK Ceria",
-                    student_name: "Alya",
-                  },
-                ],
-              };
-            }
-            if (sql.includes("INSERT INTO report_access")) {
-              return { rowCount: 1, rows: [{ id: "access-a" }] };
-            }
-            return { rowCount: 1, rows: [] };
-          },
-        }),
-    };
-    const audit = {
-      record: async (entry: unknown) => {
-        auditEntries.push(entry);
-      },
-    };
-    const controller = new ReportDeliveriesController(
-      auth as never,
-      db as never,
-      audit as never,
-    );
-
-    const result = await controller.regenerateAccess(adminRequest, "delivery-a");
-
-    expect(queries[0].values).toEqual(["delivery-a", "school-a"]);
-    expect(
-      queries.some((query) => query.sql.includes("SET status='REVOKED'")),
-    ).toBe(true);
-    expect(
-      queries.some((query) => query.sql.includes("DELETE FROM parent_report_sessions")),
-    ).toBe(true);
-    expect(
-      queries.some((query) => query.sql.includes("INSERT INTO report_access")),
-    ).toBe(true);
-    expect(
-      queries.some((query) => query.sql.includes("INSERT INTO report_versions")),
-    ).toBe(false);
-    expect(auditEntries).toContainEqual(
-      expect.objectContaining({ action: "report_access.regenerated" }),
-    );
-    expect(result.whatsAppUrl).toContain("https://wa.me/6281234567890?");
-  });
-
-  it("reopens a WhatsApp handoff with its existing encrypted access credentials", async () => {
-    const queries: Array<{ sql: string; values: unknown[] }> = [];
-    const auth = { require: (request: { auth: unknown }) => request.auth };
-    const { encryptParentAccessCredentials } = await import(
-      "../src/messaging/parent-access-credentials"
-    );
-    const db = {
-      transaction: async (
-        callback: (client: {
-          query: (
-            sql: string,
-            values: unknown[],
-          ) => Promise<{ rowCount: number; rows: unknown[] }>;
-        }) => Promise<unknown>,
-      ) =>
-        callback({
-          query: async (sql, values) => {
-            queries.push({ sql, values });
-            if (sql.includes("FROM report_deliveries delivery")) {
-              return {
-                rowCount: 1,
-                rows: [
-                  {
-                    access_credentials_ciphertext: encryptParentAccessCredentials({
-                      pin: "123456",
-                      token: "existing-parent-token",
-                    }),
-                    guardian_name: "Ibu Alya",
-                    id: "delivery-a",
-                    recipient_phone: "081234567890",
-                    report_access_id: "access-a",
-                    report_id: "report-a",
-                    report_version_id: "version-a",
-                    school_name: "TK Ceria",
-                    status: "QUEUED",
-                    student_name: "Alya",
-                  },
-                ],
-              };
-            }
-            if (sql.includes("assignment.school_id=$3")) {
-              return { rowCount: 1, rows: [{}] };
-            }
-            if (sql.includes("SELECT id FROM report_access")) {
-              return { rowCount: 1, rows: [{ id: "access-a" }] };
-            }
-            return { rowCount: 1, rows: [] };
-          },
-        }),
-    };
-    const controller = new ReportDeliveriesController(
-      auth as never,
-      db as never,
+      { require: (request: { auth: unknown }) => request.auth } as never,
+      { transaction: async (fn: (client: unknown) => Promise<unknown>) => fn({ query: async (sql: string, values: unknown[]) => { queries.push({ sql, values }); return { rows: [] }; } }) } as never,
       { record: async () => undefined } as never,
     );
+    await expect(controller.shareBook(adminRequest, "report-a", {
+      guardianContactId: "00000000-0000-4000-8000-000000000001",
+      token: "a".repeat(43),
+    })).rejects.toThrow("Token buku atau kontak wali tidak valid");
+    expect(queries).toHaveLength(1);
+    expect(queries[0].values[1]).toBe("school-a");
+    expect(queries[0].sql).toContain("book.token_hash=$4");
+  });
+  it("retires legacy credential creation without touching existing access", () => {
+    const roles: string[][] = [];
+    const controller = new ReportDeliveriesController(
+      { require: (_request: unknown, allowed: string[]) => { roles.push(allowed); } } as never,
+      {} as never,
+      {} as never,
+    );
+    expect(() => controller.regenerateAccess(adminRequest)).toThrow("Gunakan token buku raport");
+    expect(() => controller.openWhatsApp(teacherRequest)).toThrow("Gunakan token buku raport");
+    expect(roles).toEqual([["SCHOOL_ADMIN"], ["SCHOOL_ADMIN", "TEACHER"]]);
+  });
 
-    const result = await controller.openWhatsApp(teacherRequest, "delivery-a");
-
-    expect(result.whatsAppUrl).toContain("%2Fr%2Fexisting-parent-token");
-    expect(result.whatsAppUrl).toContain("PIN%3A%20123456");
-    expect(
-      queries.some((query) => query.sql.includes("INSERT INTO report_access")),
-    ).toBe(false);
-    expect(
-      queries.some((query) => query.sql.includes("whatsapp_opened_at=now()")),
-    ).toBe(true);
+  it("shares the existing book token with an authorized guardian without issuing new credentials", async () => {
+    const queries: Array<{ sql: string; values: unknown[] }> = [];
+    const events: unknown[] = [];
+    const token = "a".repeat(43);
+    const controller = new ReportDeliveriesController(
+      { require: (request: { auth: unknown }) => request.auth } as never,
+      { transaction: async (fn: (client: unknown) => Promise<unknown>) => fn({
+        query: async (sql: string, values: unknown[]) => {
+          queries.push({ sql, values });
+          if (sql.includes("assignment.school_id=$3")) return { rowCount: 1, rows: [{}] };
+          if (sql.includes("FROM reports report")) return { rows: [{
+            student_name: "Alya", student_number: "123", school_name: "TK Ceria",
+            guardian_name: "Ibu Alya", phone: "081234567890", version_id: "version-a",
+          }] };
+          return { rows: [{ id: "delivery-a" }] };
+        },
+      }) } as never,
+      { record: async (event: unknown) => { events.push(event); } } as never,
+    );
+    const result = await controller.shareBook(teacherRequest, "report-a", {
+      guardianContactId: "00000000-0000-4000-8000-000000000001",
+      token,
+    });
+    expect(result.whatsAppUrl).toContain("https://wa.me/6281234567890?");
+    const message = decodeURIComponent(result.whatsAppUrl);
+    expect(message).toContain("/raport");
+    expect(message).toContain(token);
+    expect(queries.some((entry) => entry.sql.includes("assignment.school_id=$3"))).toBe(true);
+    expect(queries.some((entry) => entry.sql.includes("INSERT INTO report_access"))).toBe(false);
+    expect(JSON.stringify(events)).not.toContain(token);
   });
 });

@@ -2,8 +2,22 @@ import { describe, expect, it, vi } from "vitest";
 import type { AuthService } from "../src/auth/auth.service";
 import type { DatabaseService } from "../src/database/database.service";
 import { PlatformController } from "../src/platform/platform.controller";
+import { AuthService as RealAuthService } from "../src/auth/auth.service";
+import { RequestRateLimiter } from "../src/common/request-rate-limiter";
 
 describe("PlatformController query filters", () => {
+  it("rejects authenticator management without a platform session", async () => {
+    const query = vi.fn();
+    const controller = new PlatformController({ query } as unknown as DatabaseService, new RealAuthService({} as DatabaseService), new RequestRateLimiter({}));
+    const request = { auth: { role: "SCHOOL_ADMIN", userId: "school-user" } } as never;
+    await expect(controller.authenticatorStatus(request)).rejects.toThrow();
+    await expect(controller.authenticatorStart(request, { password: "test" })).rejects.toThrow();
+    await expect(controller.authenticatorConfirm(request, { pending: "test", code: "123456" }, {} as never)).rejects.toThrow();
+    await expect(controller.authenticatorDisable(request, { password: "test", code: "123456" })).rejects.toThrow();
+    await expect(controller.authenticatorDevices(request)).rejects.toThrow();
+    await expect(controller.authenticatorRevokeDevice(request, "00000000-0000-4000-8000-000000000001")).rejects.toThrow();
+    expect(query).not.toHaveBeenCalled();
+  });
   it("treats legacy empty filter values as no filter", async () => {
     const query = vi.fn().mockResolvedValue({ rows: [] });
     const controller = new PlatformController(
@@ -63,12 +77,12 @@ describe("PlatformController query filters", () => {
       "00000000-0000-4000-8000-000000000002",
       "00000000-0000-4000-8000-000000000003",
       {
-        password: "sandi-baru-yang-aman",
-        passwordConfirmation: "sandi-baru-yang-aman",
+        password: "sandi-baru-yang-aman1",
+        passwordConfirmation: "sandi-baru-yang-aman1",
       },
     );
 
-    expect(hashPassword).toHaveBeenCalledWith("sandi-baru-yang-aman");
+    expect(hashPassword).toHaveBeenCalledWith("sandi-baru-yang-aman1");
     expect(query).toHaveBeenCalledWith(
       "SELECT platform_set_tenant_admin_password($1,$2,$3,$4)",
       [

@@ -19,9 +19,9 @@ import { ensureDefaultTkFramework } from "./ensure-default-tk-framework";
 import { assertTeacherActiveSemester } from "../academic/active-semester";
 
 const scoreSchema = z.object({
-  semesterId: z.string().uuid(),
-  indicatorId: z.string().uuid(),
-  scaleOptionId: z.string().uuid(),
+  semesterId: z.string().guid(),
+  indicatorId: z.string().guid(),
+  scaleOptionId: z.string().guid(),
 });
 
 @Controller("assessment")
