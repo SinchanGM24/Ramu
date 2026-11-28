@@ -270,12 +270,13 @@ export class ReportWorkspaceController {
           description: string;
           code: string | null;
           semantic_group: string | null;
+          competency_concept: string | null;
           narrative_label: string | null;
           observation_type: "SKILL" | "SAFETY" | "MEASUREMENT" | null;
           recommendation_tags: string[] | null;
           metadata_version: number | null;
         }>(
-          `SELECT i.id,i.description,option.code,metadata.semantic_group,metadata.narrative_label,metadata.observation_type,metadata.recommendation_tags,metadata.metadata_version
+          `SELECT i.id,i.description,option.code,metadata.semantic_group,metadata.competency_concept,metadata.narrative_label,metadata.observation_type,metadata.recommendation_tags,metadata.metadata_version
         FROM development_areas da JOIN assessment_frameworks f ON f.id=da.framework_id JOIN sub_areas sa ON sa.development_area_id=da.id JOIN indicators i ON i.sub_area_id=sa.id
         LEFT JOIN student_assessments assessment ON assessment.indicator_id=i.id AND assessment.student_id=$1 AND assessment.semester_id=$2
         LEFT JOIN assessment_scale_options option ON option.id=assessment.scale_option_id
@@ -309,6 +310,7 @@ export class ReportWorkspaceController {
           description: row.description,
           rating: row.code! as "BB" | "MB" | "BSH" | "BSB",
           semanticGroup: row.semantic_group,
+          competencyConcept: row.competency_concept,
           narrativeLabel: row.narrative_label,
           observationType: row.observation_type,
           recommendationTags: row.recommendation_tags,
