@@ -21,7 +21,10 @@ export function getTrustedOrigins(value = process.env.FRONTEND_ORIGIN) {
       "FRONTEND_ORIGIN harus berisi origin HTTP(S) eksplisit dan tidak boleh wildcard.",
     );
 
-  return configured.map((origin) => {
+  const vercelUrl = process.env.VERCEL_URL;
+  if (vercelUrl) configured.push(`https://${vercelUrl}`);
+
+  return [...new Set(configured)].map((origin) => {
     let parsed: URL;
     try {
       parsed = new URL(origin);
