@@ -2,7 +2,7 @@
 const errors = [];
 const warnings = [];
 const required = [
-  "DATABASE_URL", "RATE_LIMIT_REDIS_URL", "FRONTEND_ORIGIN", "CRON_SECRET",
+  "DATABASE_URL", "FRONTEND_ORIGIN", "CRON_SECRET",
   "PARENT_ACCESS_CREDENTIAL_KEY", "PLATFORM_AUTHENTICATOR_KEY",
   "OBJECT_STORAGE_BUCKET", "OBJECT_STORAGE_REGION", "OBJECT_STORAGE_ACCESS_KEY",
   "OBJECT_STORAGE_SECRET_KEY",
@@ -11,7 +11,6 @@ for (const name of required) if (!process.env[name]?.trim()) errors.push(`${name
 
 for (const [name, protocols] of [
   ["DATABASE_URL", ["postgres:", "postgresql:"]],
-  ["RATE_LIMIT_REDIS_URL", ["rediss:"]],
   ["OBJECT_STORAGE_ENDPOINT", ["https:"]],
 ]) {
   if (!process.env[name]) continue;

@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 const script = resolve(__dirname, "../../scripts/check-production-config.cjs");
 const valid = {
   DATABASE_URL: "postgresql://test:synthetic-secret@db.example.test/ramu",
-  RATE_LIMIT_REDIS_URL: "rediss://cache.example.test",
   FRONTEND_ORIGIN: "https://ramu.example.test",
   CRON_SECRET: "synthetic-cron-secret-for-test",
   PARENT_ACCESS_CREDENTIAL_KEY: "synthetic-parent-key-for-testing-only",

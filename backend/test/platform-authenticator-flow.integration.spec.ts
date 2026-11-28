@@ -27,7 +27,7 @@ describe.skipIf(process.env.DATABASE_TENANT_INTEGRATION_TEST !== "1")("platform 
       await client.query("SET LOCAL ROLE ramu_app");
       const db = { query: client.query.bind(client) };
       const auth = { requirePlatform: () => ({ userId: admin.id, sessionId, email: admin.email }), verifyPassword: async () => true, createPlatformSession: vi.fn().mockResolvedValue(undefined) };
-      const controller = new PlatformController(db as never, auth as never, new RequestRateLimiter({}));
+      const controller = new PlatformController(db as never, auth as never, new RequestRateLimiter());
       const request = { ip: "192.0.2.1", headers: { "user-agent": "Browser Uji" }, cookies: {} as Record<string, string> };
       const cookies: Record<string, string> = {};
       const reply = { setCookie: (name: string, value: string) => { cookies[name] = value; } };

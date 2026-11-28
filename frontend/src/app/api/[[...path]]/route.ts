@@ -7,12 +7,30 @@ export const maxDuration = 60;
 
 async function handle(request: Request) {
 	const url = new URL(request.url);
-	const result = await handleServerlessRequest({
-		method: request.method,
-		url: `${url.pathname}${url.search}`,
-		headers: request.headers.entries(),
-		arrayBuffer: () => request.arrayBuffer(),
-	});
+	let result;
+	try {
+		result = await handleServerlessRequest({
+			method: request.method,
+			url: `${url.pathname}${url.search}`,
+			headers: request.headers.entries(),
+			arrayBuffer: () => request.arrayBuffer(),
+		});
+	} catch (error) {
+		const correlationId = crypto.randomUUID();
+		const code =
+			typeof error === "object" &&
+			error !== null &&
+			"code" in error &&
+			typeof error.code === "string" &&
+			/^[A-Z0-9_]{1,40}$/.test(error.code)
+				? error.code
+				: undefined;
+		console.error(JSON.stringify({ event: "api.serverless_unhandled", correlationId, code }));
+		return NextResponse.json(
+			{ message: "Layanan sedang mengalami gangguan. Silakan coba lagi.", correlationId },
+			{ status: 503, headers: { "X-Correlation-Id": correlationId, "Cache-Control": "no-store" } },
+		);
+	}
 	const body = result.body.buffer.slice(
 		result.body.byteOffset,
 		result.body.byteOffset + result.body.byteLength,

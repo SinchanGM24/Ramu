@@ -1,21 +1,28 @@
 import {
   HttpException,
   HttpStatus,
+  Logger,
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { describe, expect, it, vi } from "vitest";
+import type { DatabaseService } from "../src/database/database.service";
 import {
   rateLimitFingerprint,
   RequestRateLimiter,
 } from "../src/common/request-rate-limiter";
 
 describe("RequestRateLimiter", () => {
-  it("refuses to start in production without a shared rate-limit store", () => {
-    expect(() => new RequestRateLimiter({ NODE_ENV: "production" })).toThrow(
-      "RATE_LIMIT_REDIS_URL wajib diatur di production",
-    );
-    expect(() => new RequestRateLimiter({ NODE_ENV: "development" })).not.toThrow();
+  it("refuses to start in production without the shared database", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      expect(() => new RequestRateLimiter()).toThrow(
+        "DatabaseService wajib tersedia di production",
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
+
   it("allows normal requests, then rejects only after the configured limit", async () => {
     const limiter = RequestRateLimiter.withClock(() => 1_000);
     const rule = { key: "login:opaque-key", limit: 3, windowMs: 60_000 };
@@ -55,46 +62,64 @@ describe("RequestRateLimiter", () => {
     });
   });
 
-  it("uses Redis atomically when a shared store is configured", async () => {
-    const evalCommand = vi
+  it("uses the shared PostgreSQL function with a hashed key", async () => {
+    const query = vi
       .fn()
-      .mockResolvedValueOnce([1, 60_000])
-      .mockResolvedValueOnce([2, 59_000]);
-    const limiter = new RequestRateLimiter(
-      { RATE_LIMIT_REDIS_URL: "redis://rate-limit.test" },
-      {
-        eval: evalCommand,
-        isOpen: true,
-        on: vi.fn(),
-      } as never,
-    );
+      .mockResolvedValue({ rows: [{ allowed: true, retry_after_seconds: 0 }] });
+    const limiter = new RequestRateLimiter({ query } as never);
     const rule = { key: "login:opaque-key", limit: 1, windowMs: 60_000 };
 
     expect(await limiter.consume(rule)).toEqual({
       allowed: true,
       retryAfterSeconds: 0,
     });
-    expect(await limiter.consume(rule)).toEqual({
-      allowed: false,
-      retryAfterSeconds: 59,
-    });
-    expect(evalCommand).toHaveBeenCalledWith(
-      expect.stringContaining("PEXPIRE"),
-      {
-        arguments: ["60000"],
-        keys: ["ramu:rate-limit:login:opaque-key"],
-      },
+    expect(query).toHaveBeenCalledWith(
+      "SELECT allowed, retry_after_seconds FROM public.consume_request_rate_limit($1, $2, $3)",
+      [rateLimitFingerprint(rule.key), rule.limit, rule.windowMs],
     );
+    expect(JSON.stringify(query.mock.calls)).not.toContain(rule.key);
   });
 
-  it("fails closed when configured Redis is unavailable", async () => {
-    const limiter = new RequestRateLimiter(
-      { RATE_LIMIT_REDIS_URL: "redis://rate-limit.test" },
-      { isOpen: false, on: vi.fn() } as never,
-    );
+  it("returns HTTP 429 when PostgreSQL reports the limit was exceeded", async () => {
+    const query = vi.fn().mockResolvedValue({
+      rows: [{ allowed: false, retry_after_seconds: 42 }],
+    });
+    const limiter = new RequestRateLimiter({ query } as never);
 
     await expect(
-      limiter.consume({ key: "login:opaque-key", limit: 1, windowMs: 60_000 }),
-    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+      limiter.assert({ key: "login:opaque-key", limit: 1, windowMs: 60_000 }),
+    ).rejects.toMatchObject({
+      status: HttpStatus.TOO_MANY_REQUESTS,
+      response: { retryAfterSeconds: 42 },
+    });
+  });
+
+  it("fails closed and logs when PostgreSQL is unavailable", async () => {
+    const query = vi.fn().mockRejectedValue(new Error("synthetic database error"));
+    const logger = vi.spyOn(Logger.prototype, "error").mockImplementation(() => {});
+    const limiter = new RequestRateLimiter({ query } as never);
+
+    try {
+      await expect(
+        limiter.consume({
+          key: "login:opaque-key",
+          limit: 1,
+          windowMs: 60_000,
+        }),
+      ).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(logger).toHaveBeenCalled();
+    } finally {
+      logger.mockRestore();
+    }
+  });
+
+  it("rejects invalid rate-limit rules before querying PostgreSQL", async () => {
+    const query = vi.fn();
+    const limiter = new RequestRateLimiter({ query } as never);
+
+    await expect(
+      limiter.consume({ key: "login:opaque-key", limit: 0, windowMs: 60_000 }),
+    ).rejects.toThrow("Aturan rate limit tidak valid");
+    expect(query).not.toHaveBeenCalled();
   });
 });
