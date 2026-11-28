@@ -11,19 +11,25 @@ export function useReportProgress() {
 	const router = useRouter();
 	const [search, setSearch] = useState("");
 	const [page, setPage] = useState(1);
+	const [classGroupId, setClassGroupId] = useState("");
 	const [error, setError] = useState("");
+	const [creatingStudentId, setCreatingStudentId] = useState<string | null>(null);
 	const debouncedSearch = useDebouncedValue(search);
 	const activeSemester = useQuery({
 		queryKey: ["academic", "active-semester"],
 		queryFn: () => api<Semester | null>("/academic/active-semester"),
 	});
 	const semesterId = activeSemester.data?.id || "";
+	const classes = useQuery({
+		queryKey: ["academic", "class-groups", "active"],
+		queryFn: () => api<{ id: string; name: string }[]>("/academic/class-groups?activeOnly=true"),
+	});
 	const progress = useQuery({
-		queryKey: ["reports", "progress", semesterId, page, debouncedSearch],
+		queryKey: ["reports", "progress", semesterId, page, debouncedSearch, classGroupId],
 		enabled: Boolean(semesterId),
 		queryFn: ({ signal }) =>
 			api<ProgressPage>(
-				`/reports/progress?semesterId=${semesterId}&view=EDITOR&page=${page}&limit=${pageSize}&search=${encodeURIComponent(debouncedSearch)}`,
+				`/reports/progress?semesterId=${semesterId}&view=EDITOR&page=${page}&limit=${pageSize}&search=${encodeURIComponent(debouncedSearch)}&classGroupId=${encodeURIComponent(classGroupId)}`,
 				{ signal },
 			),
 	});
@@ -39,11 +45,12 @@ export function useReportProgress() {
 
 	useEffect(() => {
 		setPage(1);
-	}, [debouncedSearch, semesterId]);
+	}, [debouncedSearch, semesterId, classGroupId]);
 
 	async function createDraft(studentId: string) {
-		if (!semesterId) return;
+		if (!semesterId || creatingStudentId) return;
 		setError("");
+		setCreatingStudentId(studentId);
 		try {
 			const report = await api<{ id: string }>(`/reports/students/${studentId}/draft`, {
 				method: "POST",
@@ -53,13 +60,18 @@ export function useReportProgress() {
 			router.push(`/app/reports/${report.id}`);
 		} catch (reason) {
 			setError(reason instanceof Error ? reason.message : "Draf raport tidak dapat dibuat.");
+		} finally {
+			setCreatingStudentId(null);
 		}
 	}
 
 	return {
 		activeSemester,
+		classes,
+		classGroupId,
 		counts,
 		createDraft,
+		creatingStudentId,
 		error,
 		items,
 		page,
@@ -67,6 +79,7 @@ export function useReportProgress() {
 		search,
 		semesterId,
 		setPage,
+		setClassGroupId,
 		setSearch,
 	};
 }

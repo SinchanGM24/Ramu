@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileImage, ImagePlus, Images, Upload } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, API_URL } from "@/lib/api";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -19,8 +19,6 @@ type PortfolioItem = {
 	included_in_report: boolean;
 	created_at: string;
 };
-
-const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001";
 
 export function ReportPortfolioPage({ reportId }: { reportId: string }) {
 	const queryClient = useQueryClient();
@@ -45,7 +43,7 @@ export function ReportPortfolioPage({ reportId }: { reportId: string }) {
 				form.append("file", file);
 				form.append("caption", caption);
 				form.append("includedInReport", String(include));
-				const response = await fetch(`${apiUrl}/api/reports/${reportId}/portfolio`, {
+				const response = await fetch(`${API_URL}/api/reports/${reportId}/portfolio`, {
 					method: "POST",
 					credentials: "include",
 					body: form,

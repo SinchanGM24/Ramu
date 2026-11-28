@@ -37,16 +37,22 @@ export function ReportProgressPage() {
 				</p>
 			) : null}
 			<SemesterContextCard semester={progress.activeSemester.data} />
-			<ReportProgressSummary counts={progress.counts} />
+			{progress.progress.data ? <ReportProgressSummary counts={progress.counts} /> : null}
 			<ReportProgressList
+				classes={progress.classes.data ?? []}
+				classGroupId={progress.classGroupId}
 				counts={progress.counts}
+				creatingStudentId={progress.creatingStudentId}
+				error={progress.progress.isError}
 				items={progress.items}
 				loading={progress.progress.isLoading}
 				page={progress.page}
 				search={progress.search}
 				total={progress.progress.data?.total ?? 0}
 				onCreateDraft={(id) => void progress.createDraft(id)}
+				onClassGroupIdChange={progress.setClassGroupId}
 				onPageChange={progress.setPage}
+				onRetry={() => void progress.progress.refetch()}
 				onSearchChange={progress.setSearch}
 			/>
 		</>

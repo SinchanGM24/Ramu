@@ -1,0 +1,113 @@
+import { Card } from "@/components/ui/card";
+import { PaginationControls } from "@/components/shared/pagination-controls";
+import type { ActivityResult } from "../types";
+import { activityDate, activityLabel } from "../utils";
+
+export function ActivityList({
+	data,
+	loading,
+	error,
+	page,
+	onPageChange,
+	onRetry,
+}: {
+	data?: ActivityResult;
+	loading: boolean;
+	error: boolean;
+	page: number;
+	onPageChange: (page: number) => void;
+	onRetry: () => void;
+}) {
+	const message = loading
+		? "Memuat aktivitas…"
+		: error
+			? "Aktivitas belum dapat dimuat."
+			: "Belum ada aktivitas yang tercatat.";
+	return (
+		<Card>
+			<h2 className="font-bold">Aktivitas sekolah</h2>
+			<p className="mt-1 text-sm text-[#637065]">
+				Perubahan administrasi dan penerbitan raport di sekolah Anda. Waktu menggunakan WIB.
+			</p>
+			<div className="mt-4 hidden md:block">
+				<table className="w-full table-fixed text-left text-sm">
+					<colgroup>
+						<col className="w-[22%]" />
+						<col className="w-[24%]" />
+						<col className="w-[18%]" />
+						<col className="w-[18%]" />
+						<col className="w-[18%]" />
+					</colgroup>
+					<thead className="border-b border-[#e7e7dc] text-[#637065]">
+						<tr>
+							<th className="px-3 py-3">Waktu</th>
+							<th className="px-3 py-3">Aktivitas</th>
+							<th className="px-3 py-3">Pelaku</th>
+							<th className="px-3 py-3">Murid</th>
+							<th className="px-3 py-3">Alasan</th>
+						</tr>
+					</thead>
+					<tbody>
+						{loading || error || !data?.items.length ? (
+							<tr>
+								<td colSpan={5} className="px-3 py-10 text-center">
+									{message}{" "}
+									{error ? (
+										<button type="button" className="font-semibold underline" onClick={onRetry}>
+											Coba lagi
+										</button>
+									) : null}
+								</td>
+							</tr>
+						) : (
+							data.items.map((item) => (
+								<tr
+									key={`${item.action}-${item.id}`}
+									className="border-b border-[#e7e7dc] hover:bg-brand-50/35"
+								>
+									<td className="px-3 py-4">{activityDate(item.created_at)}</td>
+									<td className="px-3 py-4">{activityLabel(item.action)}</td>
+									<td className="px-3 py-4">{item.actor_name || "Tidak tersedia"}</td>
+									<td className="px-3 py-4">{item.student_name || "—"}</td>
+									<td className="break-words px-3 py-4">{item.reason || "—"}</td>
+								</tr>
+							))
+						)}
+					</tbody>
+				</table>
+			</div>
+			<div className="mt-4 space-y-3 md:hidden">
+				{loading || error || !data?.items.length ? (
+					<p className="py-6 text-center text-sm">
+						{message}{" "}
+						{error ? (
+							<button type="button" className="font-semibold underline" onClick={onRetry}>
+								Coba lagi
+							</button>
+						) : null}
+					</p>
+				) : (
+					data.items.map((item) => (
+						<article
+							key={`${item.action}-${item.id}`}
+							className="rounded-xl border border-[#e7e7dc] p-4 text-sm"
+						>
+							<h3 className="font-semibold">{activityLabel(item.action)}</h3>
+							<p className="mt-1 text-[#637065]">
+								{activityDate(item.created_at)} · {item.actor_name || "Tidak tersedia"}
+							</p>
+							{item.student_name ? <p className="mt-2">Murid: {item.student_name}</p> : null}
+							{item.reason ? <p className="mt-1">Alasan: {item.reason}</p> : null}
+						</article>
+					))
+				)}
+			</div>
+			<PaginationControls
+				page={page}
+				pageSize={10}
+				total={data?.total ?? 0}
+				onPageChange={onPageChange}
+			/>
+		</Card>
+	);
+}

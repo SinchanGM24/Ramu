@@ -1,5 +1,5 @@
-import { AccountDirectoryPage } from "@/features/platform/account-directory-page";
+import { redirect } from "next/navigation";
 
 export default function PlatformAccountsPage() {
-	return <AccountDirectoryPage />;
+	redirect("/platform/tenants");
 }

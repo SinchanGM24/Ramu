@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, Landmark } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { Card } from "@/components/ui/card";
-import { api } from "@/lib/api";
+import { api, API_URL } from "@/lib/api";
 import { authSessionQueryOptions } from "@/features/auth/session";
 import { SchoolProfileForm } from "./components/school-profile-form";
 
@@ -82,7 +82,7 @@ export function SchoolProfilePage() {
 			setUploadingLogo(false);
 		}
 	}
-	const logoUrl = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001"}/api/schools/current/logo?v=${school.data?.updated_at || ""}`;
+	const logoUrl = `${API_URL}/api/schools/current/logo?v=${school.data?.updated_at || ""}`;
 	return (
 		<>
 			<PageHeader

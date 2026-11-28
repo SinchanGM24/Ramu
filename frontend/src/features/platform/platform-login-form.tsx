@@ -12,6 +12,7 @@ export function PlatformLoginForm() {
 	const queryClient = useQueryClient();
 	const [error, setError] = useState("");
 	const [loading, setLoading] = useState(false);
+	const [needsCode, setNeedsCode] = useState(false);
 
 	async function submit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
@@ -19,16 +20,35 @@ export function PlatformLoginForm() {
 		setError("");
 		const form = new FormData(event.currentTarget);
 		try {
-			await api("/platform/auth/login", {
+			const result = await api<{
+				ok?: boolean;
+				requiresAuthenticator?: boolean;
+				recoveryUsed?: boolean;
+			}>("/platform/auth/login", {
 				method: "POST",
-				body: JSON.stringify({ email: form.get("email"), password: form.get("password") }),
+				body: JSON.stringify({
+					email: form.get("email"),
+					password: form.get("password"),
+					code: needsCode ? form.get("code") : undefined,
+					trustDevice: needsCode && form.get("trustDevice") === "on",
+				}),
 			});
+			if (result.requiresAuthenticator) {
+				setNeedsCode(true);
+				return;
+			}
 			const session = await queryClient.fetchQuery({
 				queryKey: ["platform-session"],
 				queryFn: () => api<PlatformSession>("/platform/auth/session"),
 				retry: false,
 			});
-			router.replace(session.mustChangePassword ? "/platform/profile?gantiSandi=1" : "/platform");
+			router.replace(
+				session.mustChangePassword
+					? "/platform/profile?gantiSandi=1"
+					: result.recoveryUsed
+						? "/platform/profile?pulihkan=1"
+						: "/platform",
+			);
 		} catch (cause) {
 			setError(cause instanceof Error ? cause.message : "Tidak dapat masuk ke platform.");
 		} finally {
@@ -70,6 +90,22 @@ export function PlatformLoginForm() {
 							className="mt-1.5 w-full rounded-xl border border-[#a98978] bg-[#fff9f4] px-3 py-3 text-[#3c2a20] outline-none focus:border-[#d9bda9] focus:ring-2 focus:ring-[#f2daca]"
 						/>
 					</label>
+					{needsCode ? (
+						<>
+							<label className="block text-sm font-semibold text-[#fff4ec]">
+								Kode autentikator atau kode pemulihan
+								<input
+									required
+									name="code"
+									autoComplete="one-time-code"
+									className="mt-1.5 w-full rounded-xl border border-[#a98978] bg-[#fff9f4] px-3 py-3 text-[#3c2a20]"
+								/>
+							</label>
+							<label className="flex items-center gap-2 text-sm text-[#fff4ec]">
+								<input type="checkbox" name="trustDevice" defaultChecked /> Percayai browser ini
+							</label>
+						</>
+					) : null}
 					{error ? (
 						<p role="alert" className="rounded-xl bg-red-950/60 p-3 text-sm text-red-200">
 							{error}

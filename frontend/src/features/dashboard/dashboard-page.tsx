@@ -4,6 +4,7 @@ import { DashboardHero } from "./components/dashboard-hero";
 import { DashboardStatGrid } from "./components/dashboard-stat-grid";
 import { SemesterPreparationCard } from "./components/semester-preparation-card";
 import { WorkspaceStatusCard } from "./components/workspace-status-card";
+import { OnboardingChecklist } from "./components/onboarding-checklist";
 import { useDashboardSummary } from "./hooks/use-dashboard-summary";
 
 export function DashboardPage() {
@@ -23,7 +24,11 @@ export function DashboardPage() {
 			) : null}
 			<DashboardStatGrid stats={data?.stats} loading={summary.isLoading} />
 			<div className="mt-6 grid gap-6 xl:grid-cols-[1.4fr_1fr]">
-				<SemesterPreparationCard role={data?.role} />
+				{data?.role === "SCHOOL_ADMIN" ? (
+					<OnboardingChecklist />
+				) : data?.role ? (
+					<SemesterPreparationCard role={data?.role} />
+				) : null}
 				<WorkspaceStatusCard role={data?.role} academicYearName={data?.academicYearName} />
 			</div>
 		</>

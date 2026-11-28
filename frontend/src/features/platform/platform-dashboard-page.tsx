@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import type { PlatformOverview } from "./types";
 import { PlatformPageHeader } from "./components/platform-page-header";
@@ -46,7 +47,15 @@ export function PlatformDashboardPage() {
 			/>
 			{overview.isError ? (
 				<Card className="border-red-200 text-red-700">
-					Ringkasan tidak dapat dimuat. Muat ulang halaman untuk mencoba kembali.
+					<p>Ringkasan tidak dapat dimuat.</p>
+					<Button
+						type="button"
+						variant="secondary"
+						className="mt-3"
+						onClick={() => void overview.refetch()}
+					>
+						Coba lagi
+					</Button>
 				</Card>
 			) : null}
 			<Card className="overflow-hidden border-[#dfcdbf] bg-[#fffaf6] p-0 shadow-none">
@@ -58,7 +67,9 @@ export function PlatformDashboardPage() {
 						>
 							<dt className="text-sm font-medium text-slate-600">{label}</dt>
 							<dd className="mt-2 text-3xl font-semibold tracking-tight text-[#68483a]">
-								{overview.isLoading ? "—" : numberFormat.format(value as number)}
+								{overview.isLoading || overview.isError
+									? "—"
+									: numberFormat.format(value as number)}
 							</dd>
 							<p className="mt-2 text-xs leading-5 text-slate-500">{description}</p>
 						</div>
@@ -71,7 +82,11 @@ export function PlatformDashboardPage() {
 					Log ini tidak menyimpan kata sandi, token, PIN, atau data anak.
 				</p>
 				<div className="mt-4 divide-y divide-slate-100">
-					{data?.recentActivity.length ? (
+					{overview.isError ? (
+						<p className="py-8 text-center text-sm text-red-700">Aktivitas tidak dapat dimuat.</p>
+					) : overview.isLoading ? (
+						<p className="py-8 text-center text-sm text-slate-500">Memuat aktivitas…</p>
+					) : data?.recentActivity.length ? (
 						data.recentActivity.map((activity) => (
 							<div
 								key={activity.id}

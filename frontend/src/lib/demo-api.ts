@@ -395,6 +395,7 @@ const deliveries = [
 		version_number: 1,
 		status: "SENT" as const,
 		queued_at: "2026-10-02T08:00:00.000Z",
+		created_at: "2026-10-02T08:00:00.000Z",
 		whatsapp_opened_at: "2026-10-02T08:01:00.000Z",
 		attempt_count: 1,
 		failure_reason: null,
@@ -421,6 +422,29 @@ function parentReport(profile: NonNullable<ReturnType<typeof demoParentProfileBy
 
 function page<T>(items: T[]) {
 	return { items, total: items.length, page: 1, limit: 10 };
+}
+
+function periodPage<T>(request: URL, items: T[], dateOf: (item: T) => string) {
+	const month = request.searchParams.get("month");
+	const year = request.searchParams.get("year");
+	const currentPage = Math.max(1, Number(request.searchParams.get("page")) || 1);
+	const filtered = items.filter((item) => {
+		const parts = new Intl.DateTimeFormat("en-CA", {
+			timeZone: "Asia/Jakarta",
+			year: "numeric",
+			month: "numeric",
+		}).formatToParts(new Date(dateOf(item)));
+		return (
+			(!year || parts.find((part) => part.type === "year")?.value === year) &&
+			(!month || Number(parts.find((part) => part.type === "month")?.value) === Number(month))
+		);
+	});
+	return {
+		items: filtered.slice((currentPage - 1) * 10, currentPage * 10),
+		total: filtered.length,
+		page: currentPage,
+		limit: 10,
+	};
 }
 
 export function demoResponse(path: string, options: RequestInit): unknown {
@@ -622,16 +646,20 @@ export function demoResponse(path: string, options: RequestInit): unknown {
 	}
 
 	if (pathname === "/lifecycle/history") {
-		return page([
-			{
-				id: "history-1",
-				student_id: "demo-archived-student",
-				student_name: "Dimas Pratama",
-				action: "GRADUATED",
-				effective_on: "2026-06-20",
-				reason: "Menyelesaikan pendidikan PAUD.",
-			},
-		]);
+		return periodPage(
+			request,
+			[
+				{
+					id: "history-1",
+					student_id: "demo-archived-student",
+					student_name: "Dimas Pratama",
+					action: "GRADUATED",
+					effective_on: "2026-06-20",
+					reason: "Menyelesaikan pendidikan PAUD.",
+				},
+			],
+			(item) => item.effective_on,
+		);
 	}
 	if (pathname === "/lifecycle/proposals") return [];
 
@@ -675,7 +703,10 @@ export function demoResponse(path: string, options: RequestInit): unknown {
 		];
 	}
 	if (pathname === `/reports/${reportId}/delivery-context`) return { studentId };
-	if (pathname === `/reports/${reportId}/deliveries`) return deliveries;
+	if (pathname === `/reports/${reportId}/deliveries`)
+		return periodPage(request, deliveries, (item) => item.created_at);
+	if (pathname === "/dashboard/activity")
+		return periodPage(request, [] as { created_at: string }[], (item) => item.created_at);
 	if (pathname === "/reports/review-queue") {
 		return [
 			{

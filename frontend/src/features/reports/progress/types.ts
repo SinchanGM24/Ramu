@@ -9,6 +9,7 @@ export type ReportStatus =
 export type ProgressItem = {
 	id: string;
 	name: string;
+	class_name?: string | null;
 	report_id?: string;
 	revision_note?: string | null;
 	status?: ReportStatus;

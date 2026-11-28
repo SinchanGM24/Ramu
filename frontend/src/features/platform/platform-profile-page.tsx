@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { api } from "@/lib/api";
 import { PlatformPageHeader } from "./components/platform-page-header";
+import { PlatformAuthenticatorSettings } from "./components/platform-authenticator-settings";
 import type { PlatformSession } from "./types";
 
 type PlatformProfile = { id: string; name: string; email: string; phone: string | null };
@@ -22,16 +23,22 @@ export function PlatformProfilePage() {
 		queryKey: ["platform-profile"],
 		queryFn: () => api<PlatformProfile>("/platform/profile"),
 	});
+	const session = useQuery({
+		queryKey: ["platform-session"],
+		queryFn: () => api<PlatformSession>("/platform/auth/session"),
+		retry: false,
+	});
 	const [message, setMessage] = useState("");
 	const [error, setError] = useState("");
 	const [saving, setSaving] = useState(false);
-	const [mustChangePassword, setMustChangePassword] = useState(false);
+	const mustChangePassword = session.data?.mustChangePassword === true;
+	const [recovered, setRecovered] = useState(false);
 	const [sensitiveFieldsUnlocked, setSensitiveFieldsUnlocked] = useState(false);
 
 	useEffect(() => {
 		const forcedPasswordChange =
 			new URLSearchParams(window.location.search).get("gantiSandi") === "1";
-		setMustChangePassword(forcedPasswordChange);
+		setRecovered(new URLSearchParams(window.location.search).get("pulihkan") === "1");
 		setSensitiveFieldsUnlocked(forcedPasswordChange);
 	}, []);
 
@@ -54,6 +61,7 @@ export function PlatformProfilePage() {
 			return;
 		}
 		setSaving(true);
+		let saved = false;
 		try {
 			await api("/platform/profile", {
 				method: "PATCH",
@@ -65,21 +73,37 @@ export function PlatformProfilePage() {
 					passwordConfirmation: confirmation || undefined,
 				}),
 			});
-			await queryClient.fetchQuery({
+			saved = true;
+			form.reset();
+			await queryClient.cancelQueries({ queryKey: ["platform-session"] });
+			await queryClient.invalidateQueries({ queryKey: ["platform-session"], refetchType: "none" });
+			const updatedSession = await queryClient.fetchQuery({
 				queryKey: ["platform-session"],
 				queryFn: () => api<PlatformSession>("/platform/auth/session"),
+				staleTime: 0,
 				retry: false,
 			});
+			if (password && updatedSession.mustChangePassword) {
+				setError(
+					"Kata sandi tersimpan, tetapi status sesi masih memerlukan penggantian. Muat ulang halaman atau masuk kembali.",
+				);
+				return;
+			}
 			setMessage(
 				password
 					? "Kata sandi berhasil diganti. Anda dapat melanjutkan menggunakan RAMU."
 					: "Profil Super Admin berhasil diperbarui.",
 			);
-			form.reset();
 			await profile.refetch();
 			if (mustChangePassword && password) router.replace("/platform");
 		} catch (reason) {
-			setError(reason instanceof Error ? reason.message : "Profil tidak dapat diperbarui.");
+			setError(
+				saved
+					? "Perubahan sudah disimpan, tetapi status sesi belum dapat diperiksa. Muat ulang halaman atau masuk kembali."
+					: reason instanceof Error
+						? reason.message
+						: "Profil tidak dapat diperbarui.",
+			);
 		} finally {
 			setSaving(false);
 		}
@@ -91,6 +115,16 @@ export function PlatformProfilePage() {
 				title="Profil Super Admin"
 				description="Perbarui identitas dan kata sandi akun platform Anda. Perubahan ini tidak memberi akses ke data tenant."
 			/>
+			{recovered ? (
+				<p
+					role="status"
+					className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
+				>
+					Anda masuk dengan kode pemulihan. Simpan kode yang tersisa. Jika kehilangan aplikasi
+					autentikator, nonaktifkan dan siapkan ulang autentikator menggunakan kata sandi dan satu
+					kode pemulihan lain.
+				</p>
+			) : null}
 			{mustChangePassword ? (
 				<div
 					role="alert"
@@ -179,7 +213,7 @@ export function PlatformProfilePage() {
 								<div>
 									<h3 className="font-semibold text-[#4e3428]">Keamanan akun</h3>
 									<p className="mt-1 text-sm leading-6 text-[#745d51]">
-										Kosongkan kolom kata sandi jika tidak ingin mengubahnya.
+										Gunakan minimal 8 karakter, dengan setidaknya satu huruf dan satu angka.
 									</p>
 								</div>
 							</div>
@@ -200,6 +234,8 @@ export function PlatformProfilePage() {
 									<input
 										name="newPassword"
 										minLength={8}
+										pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,}"
+										title="Gunakan minimal 8 karakter dengan setidaknya satu huruf dan satu angka."
 										type="password"
 										autoComplete="new-password"
 										readOnly={!sensitiveFieldsUnlocked}
@@ -212,6 +248,8 @@ export function PlatformProfilePage() {
 									<input
 										name="passwordConfirmation"
 										minLength={8}
+										pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,}"
+										title="Gunakan minimal 8 karakter dengan setidaknya satu huruf dan satu angka."
 										type="password"
 										autoComplete="new-password"
 										readOnly={!sensitiveFieldsUnlocked}
@@ -229,6 +267,7 @@ export function PlatformProfilePage() {
 					</form>
 				</div>
 			</Card>
+			{!mustChangePassword ? <PlatformAuthenticatorSettings /> : null}
 		</>
 	);
 }

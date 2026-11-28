@@ -2,7 +2,7 @@
 
 import type { FormEvent } from "react";
 import { useEffect, useState } from "react";
-import { api } from "@/lib/api";
+import { api, API_URL } from "@/lib/api";
 import { ParentAccessForm } from "./components/parent-access-form";
 import { ParentReportContent } from "./components/parent-report-content";
 import type { ParentReport } from "./types";
@@ -39,10 +39,7 @@ export function ParentReportViewer({ token }: { token: string }) {
 
 	async function download() {
 		if (demo) return window.print();
-		const response = await fetch(
-			`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:4001"}/api/parent/report-pdf`,
-			{ credentials: "include" },
-		);
+		const response = await fetch(`${API_URL}/api/parent/report-pdf`, { credentials: "include" });
 		if (!response.ok) {
 			setError("PDF raport belum dapat diunduh.");
 			return;
