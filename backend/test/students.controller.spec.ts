@@ -85,6 +85,54 @@ describe("StudentsController list", () => {
   });
 });
 
+describe("StudentsController student creation", () => {
+  it("sets the required effective start date when placing a new student", async () => {
+    const queries: string[] = [];
+    const db = {
+      transaction: async (
+        callback: (client: {
+          query: (
+            sql: string,
+            values?: unknown[],
+          ) => Promise<{ rows: Array<Record<string, unknown>> }>;
+        }) => unknown,
+      ) =>
+        callback({
+          query: async (sql) => {
+            queries.push(sql);
+            if (sql.startsWith("INSERT INTO students"))
+              return { rows: [{ id: "student-new" }] };
+            if (sql.startsWith("SELECT id FROM class_groups"))
+              return { rows: [{ id: "class-group" }] };
+            if (sql.startsWith("SELECT id FROM academic_years"))
+              return { rows: [{ id: "academic-year" }] };
+            if (sql.startsWith("INSERT INTO class_periods"))
+              return { rows: [{ id: "class-period" }] };
+            return { rows: [] };
+          },
+        }),
+    } as never;
+    const audit = { record: async () => undefined };
+    const controller = new StudentsController(
+      new AuthService({} as never),
+      db,
+      audit as never,
+    );
+
+    await controller.create(request("SCHOOL_ADMIN"), {
+      name: "Murid Baru",
+      classGroupId: "00000000-0000-4000-8000-000000000004",
+    });
+
+    expect(
+      queries.find((sql) => sql.startsWith("INSERT INTO student_enrollments")),
+    ).toContain("effective_start_on");
+    expect(
+      queries.find((sql) => sql.startsWith("INSERT INTO student_enrollments")),
+    ).toContain("CURRENT_DATE");
+  });
+});
+
 describe("StudentsController student admission resubmission", () => {
   it("creates an auditable pending request without creating a student or placement", async () => {
     const queries: Array<{ sql: string; values: unknown[] }> = [];

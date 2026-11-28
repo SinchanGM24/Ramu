@@ -501,7 +501,7 @@ export class AcademicController {
       return await this.db.transaction(async (c) => {
         const saved = (
           await c.query(
-            "INSERT INTO student_enrollments(school_id,student_id,academic_year_id,class_period_id) SELECT $1,$2,$3,$4 WHERE EXISTS(SELECT 1 FROM students WHERE id=$2) AND EXISTS(SELECT 1 FROM academic_years WHERE id=$3) AND ($4::uuid IS NULL OR EXISTS(SELECT 1 FROM class_periods WHERE id=$4 AND academic_year_id=$3)) RETURNING *",
+            "INSERT INTO student_enrollments(school_id,student_id,academic_year_id,class_period_id,effective_start_on) SELECT $1,$2,$3,$4,CURRENT_DATE WHERE EXISTS(SELECT 1 FROM students WHERE id=$2) AND EXISTS(SELECT 1 FROM academic_years WHERE id=$3) AND ($4::uuid IS NULL OR EXISTS(SELECT 1 FROM class_periods WHERE id=$4 AND academic_year_id=$3)) RETURNING *",
             [
               actor.schoolId,
               input.studentId,
