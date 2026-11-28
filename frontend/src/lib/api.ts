@@ -26,9 +26,19 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
 		headers,
 	});
 	if (!response.ok) {
-		const body = await response.json().catch(() => ({ message: "Terjadi kesalahan" }));
+		const fallback =
+			response.status >= 500
+				? "Layanan sedang mengalami gangguan. Silakan coba lagi."
+				: "Permintaan tidak dapat diproses. Silakan coba lagi.";
+		const body: unknown = await response.json().catch(() => null);
+		const message =
+			typeof body === "object" && body !== null && "message" in body ? body.message : undefined;
 		throw new ApiError(
-			Array.isArray(body.message) ? body.message.join(", ") : body.message || "Terjadi kesalahan",
+			Array.isArray(message)
+				? message.join(", ")
+				: typeof message === "string" && message
+					? message
+					: fallback,
 			response.status,
 		);
 	}

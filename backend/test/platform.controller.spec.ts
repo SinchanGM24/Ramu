@@ -8,7 +8,7 @@ import { RequestRateLimiter } from "../src/common/request-rate-limiter";
 describe("PlatformController query filters", () => {
   it("rejects authenticator management without a platform session", async () => {
     const query = vi.fn();
-    const controller = new PlatformController({ query } as unknown as DatabaseService, new RealAuthService({} as DatabaseService), new RequestRateLimiter({}));
+    const controller = new PlatformController({ query } as unknown as DatabaseService, new RealAuthService({} as DatabaseService), new RequestRateLimiter());
     const request = { auth: { role: "SCHOOL_ADMIN", userId: "school-user" } } as never;
     await expect(controller.authenticatorStatus(request)).rejects.toThrow();
     await expect(controller.authenticatorStart(request, { password: "test" })).rejects.toThrow();

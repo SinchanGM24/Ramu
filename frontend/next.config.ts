@@ -52,7 +52,6 @@ const nextConfig: NextConfig = {
 		"argon2",
 		"pdfkit",
 		"pg",
-		"redis",
 		"sharp",
 	],
 	trailingSlash: demoMode,

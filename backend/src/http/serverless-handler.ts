@@ -24,7 +24,15 @@ type InjectedResponse = {
 let application: Promise<NestFastifyApplication> | undefined;
 
 function getApplication() {
-  application ??= createHttpApplication();
+  if (!application) {
+    const pending = createHttpApplication();
+    application = pending;
+    // A transient startup failure must not poison every later invocation in
+    // this warm instance. Concurrent callers still share the same attempt.
+    void pending.catch(() => {
+      if (application === pending) application = undefined;
+    });
+  }
   return application;
 }
 

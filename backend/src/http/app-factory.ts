@@ -24,6 +24,7 @@ export async function createHttpApplication() {
       logger: process.env.NODE_ENV === "production",
       trustProxy: process.env.TRUST_PROXY === "true",
     }),
+    { abortOnError: false },
   );
   await app.register(cookie);
   await app.register(multipart, {

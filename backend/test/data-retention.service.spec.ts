@@ -24,7 +24,7 @@ describe("data retention settings", () => {
 });
 
 describe("DataRetentionService", () => {
-  it("purges expired sessions and invokes audit pruning only when configured", async () => {
+  it("purges expired sessions and rate-limit buckets, and invokes audit pruning only when configured", async () => {
     const queries: Array<{ sql: string; values: unknown[] }> = [];
     const service = new DataRetentionService({
       query: async (sql: string, values: unknown[] = []) => {
@@ -48,6 +48,11 @@ describe("DataRetentionService", () => {
 
     expect(queries[0]?.sql).toContain("DELETE FROM sessions");
     expect(queries[1]?.sql).toContain("DELETE FROM parent_report_sessions");
+    expect(
+      queries.some((query) =>
+        query.sql.includes("prune_expired_request_rate_limit_buckets"),
+      ),
+    ).toBe(true);
     expect(
       queries.some((query) => query.sql.includes("prune_expired_audit_logs")),
     ).toBe(false);

@@ -27,7 +27,7 @@ RAMU mengurangi pekerjaan administratif dalam penyusunan raport sambil mempertah
 
 - Frontend: Next.js, React, TypeScript, dan Tailwind CSS.
 - Backend: NestJS/Fastify, TypeScript, dan PostgreSQL.
-- Infrastruktur pendukung: Redis, penyimpanan objek yang kompatibel S3, serta proses latar belakang untuk pekerjaan pengiriman.
+- Infrastruktur pendukung: penyimpanan objek yang kompatibel S3 serta proses latar belakang untuk pekerjaan pengiriman. Rate limit dibagikan secara atomik melalui PostgreSQL.
 
 ## Lisensi
 

@@ -6,16 +6,17 @@ sebelum produksi; jangan simpan nilai rahasia di repositori atau kirim lewat cha
 
 ## Konfigurasi
 
-- Siapkan PostgreSQL, Redis dengan TLS (`rediss://`), dan bucket kompatibel S3
-  yang privat. Docker dan `localhost` pada komputer pengembang tidak dapat
-  dipakai sebagai layanan lokal oleh Vercel.
+- Siapkan PostgreSQL dan bucket kompatibel S3 yang privat. Rate limit memakai
+  counter atomik PostgreSQL, sehingga tidak memerlukan Redis terpisah. Docker
+  dan `localhost` pada komputer pengembang tidak dapat dipakai sebagai layanan
+  lokal oleh Vercel.
 - Jalankan migrasi sampai terbaru memakai kredensial migrasi terpisah. Runtime
   `DATABASE_URL` harus memakai role aplikasi tanpa SUPERUSER/BYPASSRLS; jangan
   memasukkan `DATABASE_MIGRATION_URL` pada environment runtime Vercel.
 - Atur `FRONTEND_ORIGIN` dengan domain HTTPS sebenarnya; biarkan
   `NEXT_PUBLIC_API_URL` kosong untuk API di domain yang sama. Matikan demo mode.
-- Atur `RATE_LIMIT_REDIS_URL`, `CRON_SECRET`, `OBJECT_STORAGE_*`,
-  `PARENT_ACCESS_CREDENTIAL_KEY` dan `PLATFORM_AUTHENTICATOR_KEY` sesuai
+- Atur `CRON_SECRET`, `OBJECT_STORAGE_*`, `PARENT_ACCESS_CREDENTIAL_KEY` dan
+  `PLATFORM_AUTHENTICATOR_KEY` sesuai
   [backend/.env.example](backend/.env.example). Simpan kedua kunci enkripsi
   dengan aman dan tetap stabil; menggantinya dapat membuat data terenkripsi lama
   tidak terbaca. Simpan salinan kunci pada pengelola rahasia yang terlindungi.

@@ -70,6 +70,12 @@ export class DataRetentionService {
       const expiredBookSessions = await this.db.query<{ removed: number }>(
         "SELECT public.prune_expired_book_sessions() AS removed",
       );
+      const expiredRateLimitBuckets = await this.db.query<{
+        removed: number;
+      }>(
+        "SELECT public.prune_expired_request_rate_limit_buckets($1) AS removed",
+        [10_000],
+      );
       const expiredAuditLogs = this.settings.auditRetentionDays
         ? await this.db.query<{ prune_expired_audit_logs: number }>(
             "SELECT public.prune_expired_audit_logs($1) AS prune_expired_audit_logs",
@@ -90,6 +96,8 @@ export class DataRetentionService {
           expiredStaffSessions: expiredStaffSessions.rowCount ?? 0,
           expiredParentSessions: expiredParentSessions.rowCount ?? 0,
           expiredBookSessions: expiredBookSessions.rows[0]?.removed ?? 0,
+          expiredRateLimitBuckets:
+            expiredRateLimitBuckets.rows[0]?.removed ?? 0,
           expiredAuditLogs:
             expiredAuditLogs?.rows[0]?.prune_expired_audit_logs ?? 0,
           auditRetentionEnabled: this.settings.auditRetentionDays !== null,

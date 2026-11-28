@@ -2,13 +2,12 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
-  OnModuleDestroy,
-  OnModuleInit,
+  Logger,
   Optional,
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { createHash } from "crypto";
-import { createClient, type RedisClientType } from "redis";
+import { DatabaseService } from "../database/database.service";
 
 export type RateLimitRule = {
   key: string;
@@ -22,64 +21,35 @@ type RateLimitBucket = {
 };
 
 const maxBuckets = 10_000;
-const redisConsumeScript = `
-  local count = redis.call('INCR', KEYS[1])
-  if count == 1 then
-    redis.call('PEXPIRE', KEYS[1], ARGV[1])
-  end
-  return { count, redis.call('PTTL', KEYS[1]) }
-`;
+const maximumWindowMs = 7 * 24 * 60 * 60 * 1000;
+const maximumLimit = 1_000_000;
 
 export function rateLimitFingerprint(value: string) {
   return createHash("sha256").update(value).digest("hex");
 }
 
 /**
- * A Redis URL makes this limiter shared and atomic across API instances. The
- * bounded in-memory implementation remains only for local, single-process
- * development when RATE_LIMIT_REDIS_URL is intentionally unset.
+ * PostgreSQL makes this limiter shared and atomic across API instances. The
+ * bounded in-memory implementation is only for local tests and development.
  */
 @Injectable()
-export class RequestRateLimiter implements OnModuleInit, OnModuleDestroy {
+export class RequestRateLimiter {
+  private readonly logger = new Logger(RequestRateLimiter.name);
   private readonly buckets = new Map<string, RateLimitBucket>();
-  private readonly redis?: RedisClientType;
   private now: () => number = () => Date.now();
 
-  constructor(
-    @Optional() environment: Partial<NodeJS.ProcessEnv> = process.env,
-    @Optional() redisClient?: RedisClientType,
-  ) {
-    const redisUrl = environment.RATE_LIMIT_REDIS_URL?.trim();
-    if (!redisUrl && environment.NODE_ENV === "production") {
+  constructor(@Optional() private readonly database?: DatabaseService) {
+    if (!database && process.env.NODE_ENV === "production") {
       throw new Error(
-        "RATE_LIMIT_REDIS_URL wajib diatur di production untuk melindungi semua instance API.",
+        "DatabaseService wajib tersedia di production untuk melindungi semua instance API.",
       );
-    }
-    if (redisUrl) {
-      this.redis = redisClient ?? createClient({ url: redisUrl });
-      this.redis.on("error", () => undefined);
     }
   }
 
   static withClock(now: () => number) {
-    const limiter = new RequestRateLimiter({});
+    const limiter = new RequestRateLimiter();
     limiter.now = now;
     return limiter;
-  }
-
-  async onModuleInit() {
-    if (!this.redis || this.redis.isOpen) return;
-    try {
-      await this.redis.connect();
-    } catch {
-      throw new Error(
-        "RATE_LIMIT_REDIS_URL tidak dapat dihubungkan. Perlindungan rate limit bersama tidak tersedia.",
-      );
-    }
-  }
-
-  async onModuleDestroy() {
-    if (this.redis?.isOpen) await this.redis.disconnect();
   }
 
   async assert(rule: RateLimitRule) {
@@ -96,7 +66,19 @@ export class RequestRateLimiter implements OnModuleInit, OnModuleDestroy {
   }
 
   async consume(rule: RateLimitRule) {
-    if (this.redis) return this.consumeWithRedis(rule);
+    if (!rule.key.trim()) throw new Error("Kunci rate limit tidak boleh kosong.");
+    if (
+      !Number.isSafeInteger(rule.limit) ||
+      rule.limit < 1 ||
+      rule.limit > maximumLimit ||
+      !Number.isSafeInteger(rule.windowMs) ||
+      rule.windowMs < 1 ||
+      rule.windowMs > maximumWindowMs
+    ) {
+      throw new Error("Aturan rate limit tidak valid.");
+    }
+
+    if (this.database) return this.consumeWithPostgres(this.database, rule);
 
     const timestamp = this.now();
     this.prune(timestamp);
@@ -124,30 +106,36 @@ export class RequestRateLimiter implements OnModuleInit, OnModuleDestroy {
     return { allowed: true, retryAfterSeconds: 0 };
   }
 
-  private async consumeWithRedis(rule: RateLimitRule) {
-    if (!this.redis?.isOpen) {
-      throw new ServiceUnavailableException(
-        "Layanan perlindungan permintaan sementara tidak tersedia.",
-      );
-    }
-
+  private async consumeWithPostgres(
+    database: DatabaseService,
+    rule: RateLimitRule,
+  ) {
     try {
-      const result = (await this.redis.eval(redisConsumeScript, {
-        keys: [`ramu:rate-limit:${rule.key}`],
-        arguments: [String(rule.windowMs)],
-      })) as [number | string, number | string];
-      const count = Number(result[0]);
-      const ttlMs = Number(result[1]);
-      if (!Number.isFinite(count) || !Number.isFinite(ttlMs)) {
-        throw new Error("Respons Redis rate limit tidak valid.");
+      const result = await database.query<{
+        allowed: boolean;
+        retry_after_seconds: number | string;
+      }>(
+        "SELECT allowed, retry_after_seconds FROM public.consume_request_rate_limit($1, $2, $3)",
+        [rateLimitFingerprint(rule.key), rule.limit, rule.windowMs],
+      );
+      const row = result.rows[0];
+      const retryAfterSeconds = Number(row?.retry_after_seconds);
+      if (
+        typeof row?.allowed !== "boolean" ||
+        !Number.isSafeInteger(retryAfterSeconds) ||
+        retryAfterSeconds < 0
+      ) {
+        throw new Error("Respons PostgreSQL rate limit tidak valid.");
       }
       return {
-        allowed: count <= rule.limit,
-        retryAfterSeconds:
-          count <= rule.limit ? 0 : Math.max(1, Math.ceil(ttlMs / 1000)),
+        allowed: row.allowed,
+        retryAfterSeconds,
       };
     } catch (error) {
-      if (error instanceof ServiceUnavailableException) throw error;
+      this.logger.error(
+        "Penyimpanan PostgreSQL untuk rate limit tidak tersedia.",
+        error instanceof Error ? error.stack : undefined,
+      );
       throw new ServiceUnavailableException(
         "Layanan perlindungan permintaan sementara tidak tersedia.",
       );
