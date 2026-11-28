@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   getTrustedOrigins,
   validateCookieMutationOrigin,
@@ -33,6 +33,36 @@ describe("origin policy", () => {
         trustedOrigins: ["https://ramu.example"],
       }),
     ).toContain("tidak tepercaya");
+  });
+
+  it("trusts only the current Vercel deployment origin for cookie mutations", () => {
+    vi.stubEnv("VERCEL_URL", "ramu-deployment.vercel.app");
+    try {
+      const trustedOrigins = getTrustedOrigins("https://ramu-one.vercel.app");
+
+      expect(trustedOrigins).toEqual([
+        "https://ramu-one.vercel.app",
+        "https://ramu-deployment.vercel.app",
+      ]);
+      expect(
+        validateCookieMutationOrigin({
+          method: "POST",
+          cookies: { ramu_platform_session: "sesi-platform" },
+          origin: "https://ramu-deployment.vercel.app",
+          trustedOrigins,
+        }),
+      ).toBeNull();
+      expect(
+        validateCookieMutationOrigin({
+          method: "POST",
+          cookies: { ramu_platform_session: "sesi-platform" },
+          origin: "https://ramu-deployment.vercel.app.attacker.example",
+          trustedOrigins,
+        }),
+      ).toContain("tidak tepercaya");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("does not block unauthenticated requests or safe reads", () => {
