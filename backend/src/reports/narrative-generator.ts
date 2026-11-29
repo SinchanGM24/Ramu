@@ -1,6 +1,6 @@
 import { createHash } from "crypto";
 
-export const SMART_NARRATIVE_ENGINE_VERSION = "1.5.1";
+export const SMART_NARRATIVE_ENGINE_VERSION = "1.5.3";
 export type NarrativeRating = "BB" | "MB" | "BSH" | "BSB";
 export type NarrativeMode = "DEVELOPMENTAL" | "INTEREST";
 export type NarrativeAssessment = {
@@ -43,12 +43,15 @@ const lowerFirst = (value: string) =>
   value[0] && value[1]?.toLowerCase() === value[1]
     ? `${value[0].toLowerCase()}${value.slice(1)}`
     : value;
-const joinNaturally = (items: string[]) =>
-  items.length < 2
-    ? (items[0] ?? "")
-    : items.length === 2
-      ? `${items[0]} serta ${items[1]}`
-      : `${items.slice(0, -1).join(", ")}, serta ${items.at(-1)}`;
+const joinNaturally = (items: string[]) => {
+  if (items.length < 2) return items[0] ?? "";
+  const hasInternalConjunction = items[0].includes(" dan ");
+  if (hasInternalConjunction)
+    return `${items.slice(0, -1).join(", ")}, juga ${items.at(-1)}`;
+  return items.length === 2
+    ? `${items[0]} dan ${items[1]}`
+    : `${items.slice(0, -1).join(", ")}, dan ${items.at(-1)}`;
+};
 const displayName = (name: string, nickname?: string | null) =>
   nickname?.trim() || name.trim().split(/\s+/)[0] || name;
 const groupContext: Record<string, string> = {
@@ -70,7 +73,7 @@ const groupContext: Record<string, string> = {
   "seni-2": "kegiatan berekspresi melalui seni",
 };
 
-function labels(items: NarrativeAssessment[], limit = 2) {
+function selectedItems(items: NarrativeAssessment[], limit = 2) {
   const selected: NarrativeAssessment[] = [];
   const seenGroups = new Set<string>();
   for (const item of items)
@@ -84,8 +87,16 @@ function labels(items: NarrativeAssessment[], limit = 2) {
   for (const item of items)
     if (selected.length < limit && !selected.includes(item))
       selected.push(item);
+  return selected;
+}
+
+function labelFor(item: NarrativeAssessment) {
+  return lowerFirst(item.narrativeLabel || item.description);
+}
+
+function labels(items: NarrativeAssessment[], limit = 2) {
   return joinNaturally(
-    selected.map((item) => lowerFirst(item.narrativeLabel || item.description)),
+    selectedItems(items, limit).map((item) => labelFor(item)),
   );
 }
 
@@ -190,7 +201,7 @@ function interestSentence(
   items: NarrativeAssessment[],
   rating: NarrativeRating,
   name: string,
-  hasPreviousContent: boolean,
+  opening: "context" | "additional" | "subject-also",
 ) {
   const includesMusic = items.some((item) => item.semanticGroup === "seni-1");
   const includesSongChoice = items.some(
@@ -201,32 +212,38 @@ function interestSentence(
       "Interest narrative metadata must use a supported music semantic group.",
     );
 
-  const actions =
-    includesMusic && includesSongChoice
-      ? rating === "BSB"
-        ? "sangat menikmati beragam musik serta memilih lagu yang disukainya"
-        : rating === "MB"
-          ? "mulai menikmati beragam musik dan memilih lagu yang disukainya"
-          : "menikmati beragam musik serta memilih lagu yang disukainya"
-      : includesMusic
-        ? rating === "BSB"
-          ? "sangat menikmati beragam musik"
-          : rating === "MB"
-            ? "mulai menikmati beragam musik"
-            : "menikmati beragam musik"
-        : rating === "BSB"
-          ? "memilih lagu yang disukainya dengan antusias"
-          : rating === "MB"
-            ? "mulai memilih lagu yang disukainya"
-            : "memilih lagu yang disukainya";
+  const musicAction = includesMusic
+    ? rating === "BSB"
+      ? "sangat menikmati beragam musik"
+      : rating === "MB"
+        ? "mulai menikmati beragam musik"
+        : rating === "BB"
+          ? "masih dapat diajak menikmati beragam musik"
+          : "menikmati beragam musik"
+    : "";
+  const songChoiceAction = includesSongChoice
+    ? rating === "BSB"
+      ? "memilih lagu yang disukainya dengan antusias"
+      : rating === "MB"
+        ? includesMusic
+          ? "memilih lagu yang disukainya"
+          : "mulai memilih lagu yang disukainya"
+        : rating === "BB"
+          ? includesMusic
+            ? "memilih lagu yang disukainya"
+            : "masih dapat diajak memilih lagu yang disukainya"
+          : "memilih lagu yang disukainya"
+    : "";
   const activity =
-    includesMusic || !hasPreviousContent
+    opening === "context"
       ? "Dalam kegiatan bermusik, "
-      : "Selain itu, ";
-  const subject = `Ananda ${name}`;
-  if (rating === "BB")
-    return `${activity}${subject} masih dapat diajak ${actions}.`;
-  return `${activity}${subject} ${actions}.`;
+      : opening === "additional"
+        ? "Selain itu, "
+        : "";
+  const subject = `Ananda ${name}${opening === "subject-also" ? " juga" : ""}`;
+  return `${activity}${subject} ${joinNaturally(
+    [musicAction, songChoiceAction].filter(Boolean),
+  )}.`;
 }
 
 function signature(input: {
@@ -306,45 +323,59 @@ export function buildNarrativeDraft(input: {
   const emerging = byRating("MB");
   const support = byRating("BB");
   const lines: string[] = [];
+  let hasUsedSelainItu = false;
+  let hasMentionedMusic = false;
+  const addInterestSentence = (rating: NarrativeRating) => {
+    const items = interestByRating(rating);
+    if (!items.length) return;
+
+    const opening = !hasMentionedMusic
+      ? "context"
+      : hasUsedSelainItu
+        ? "subject-also"
+        : "additional";
+    if (opening === "additional") hasUsedSelainItu = true;
+    hasMentionedMusic = true;
+    lines.push(interestSentence(items, rating, name, opening));
+  };
   if (veryStrong.length)
     lines.push(
       `Perkembangan Ananda ${name} dalam ${labels(veryStrong)} tampak sangat baik.`,
     );
-  if (interestByRating("BSB").length)
-    lines.push(
-      interestSentence(interestByRating("BSB"), "BSB", name, lines.length > 0),
-    );
+  addInterestSentence("BSB");
   if (strong.length && veryStrong.length)
     lines.push(
-      `Kemampuan Ananda dalam ${labels(strong)} juga telah berkembang sesuai harapan.`,
+      `${hasUsedSelainItu ? "Kemampuan" : "Selain itu, kemampuan"} Ananda ${name} dalam ${labels(strong)}${hasUsedSelainItu ? " juga" : ""} telah berkembang sesuai harapan.`,
     );
   else if (strong.length)
     lines.push(
       `Perkembangan Ananda ${name} dalam ${labels(strong)} telah berkembang sesuai harapan.`,
     );
-  if (interestByRating("BSH").length)
-    lines.push(
-      interestSentence(interestByRating("BSH"), "BSH", name, lines.length > 0),
-    );
+  if (strong.length && veryStrong.length && !hasUsedSelainItu)
+    hasUsedSelainItu = true;
+  addInterestSentence("BSH");
   if (emerging.length) {
-    const transition = lines.length ? "Selain itu, " : "";
+    const hasPriorAdditionalTransition = hasUsedSelainItu;
+    const transition = lines.length
+      ? hasUsedSelainItu
+        ? "Dalam "
+        : "Selain itu, dalam "
+      : "";
+    if (transition === "Selain itu, dalam ") hasUsedSelainItu = true;
     lines.push(
       lines.length
-        ? `${transition}dalam ${contextFor(emerging)}, Ananda ${name} mulai menunjukkan kemampuan ${labels(emerging)}.`
+        ? `${transition}${contextFor(emerging)}, Ananda ${name}${hasPriorAdditionalTransition ? " juga" : ""} mulai menunjukkan kemampuan ${labels(emerging)}.`
         : `Perkembangan Ananda ${name} dalam ${labels(emerging)} mulai terlihat.`,
     );
   }
-  if (interestByRating("MB").length)
-    lines.push(
-      interestSentence(interestByRating("MB"), "MB", name, lines.length > 0),
-    );
+  addInterestSentence("MB");
   if (support.length) {
     const followsPreviousTopic = [...veryStrong, ...strong, ...emerging].some(
       (item) => topicFor([item]) === topicFor(support),
     );
     if (followsPreviousTopic) {
       lines.push(
-        `Adapun kemampuan ${labels(support)} masih membutuhkan dukungan dan pendampingan ${languageFor(support).support}.`,
+        `Adapun kemampuan Ananda ${name} dalam ${labels(support)} masih membutuhkan dukungan dan pendampingan ${languageFor(support).support}.`,
       );
     } else if (lines.length && support[0]?.semanticGroup === "motorik-halus") {
       lines.push(
@@ -359,20 +390,39 @@ export function buildNarrativeDraft(input: {
         `Sementara itu, Ananda ${name} masih membutuhkan dukungan dan pendampingan ${languageFor(support).support} untuk ${labels(support)}.`,
       );
     }
-    const tags = support
+    const recommendations = support
       .flatMap((item) => item.recommendationTags ?? [])
       .filter((tag, index, all) => all.indexOf(tag) === index)
-      .map((tag) => recommendationCopy[tag])
-      .filter(Boolean);
-    if (tags.length)
+      .slice(0, 2)
+      .map((tag, index) => {
+        const activity = recommendationCopy[tag];
+        if (!activity) return null;
+        const relatedItems = support.filter((item) =>
+          item.recommendationTags?.includes(tag),
+        );
+        return {
+          content: languageFor(relatedItems).recommendation(
+            lowerFirst(activity),
+            name,
+          ),
+          transition:
+            index === 0
+              ? "Untuk mendukung kemampuan tersebut, "
+              : "Sebagai pilihan lain, ",
+        };
+      })
+      .filter(
+        (
+          recommendation,
+        ): recommendation is { content: string; transition: string } =>
+          recommendation !== null,
+      );
+    for (const recommendation of recommendations)
       lines.push(
-        `Untuk mendukung kemampuan tersebut, ${languageFor(support).recommendation(lowerFirst(joinNaturally(tags.slice(0, 2))), name)}.`,
+        `${recommendation.transition}${recommendation.content}.`,
       );
   }
-  if (interestByRating("BB").length)
-    lines.push(
-      interestSentence(interestByRating("BB"), "BB", name, lines.length > 0),
-    );
+  addInterestSentence("BB");
   if (
     !emerging.length &&
     !support.length &&
