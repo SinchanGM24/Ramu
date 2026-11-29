@@ -122,13 +122,13 @@ describe("buildNarrativeDraft", () => {
       "tampak sangat baik",
     );
     expect(content.content).toContain(
-      "Kemampuan Ananda dalam menjiplak bentuk sederhana juga telah berkembang sesuai harapan.",
+      "Selain itu, kemampuan Ananda Alya dalam menjiplak bentuk sederhana telah berkembang sesuai harapan.",
     );
     expect(content.content).toContain(
-      "Selain itu, dalam kegiatan yang melibatkan koordinasi dengan benda, Ananda Alya mulai menunjukkan kemampuan melempar benda ke arah tujuan.",
+      "Dalam kegiatan yang melibatkan koordinasi dengan benda, Ananda Alya juga mulai menunjukkan kemampuan melempar benda ke arah tujuan.",
     );
     expect(content.content).toContain(
-      "Adapun kemampuan melompat, meloncat, dan berlari secara terkoordinasi masih membutuhkan dukungan dan pendampingan",
+      "Adapun kemampuan Ananda Alya dalam melompat, meloncat, dan berlari secara terkoordinasi masih membutuhkan dukungan dan pendampingan",
     );
     expect(content.content).not.toContain("Pada kegiatan gerak tubuh");
     expect(content.content).toContain(
@@ -191,15 +191,14 @@ describe("buildNarrativeDraft", () => {
         },
       ],
     });
-
     expect(draft.content).toContain(
-      "menirukan beragam gerakan serta mengantisipasi gerakan",
+      "Perkembangan Ananda Abdul dalam menirukan beragam gerakan dan mengantisipasi gerakan telah berkembang sesuai harapan.",
     );
     expect(draft.content).toContain(
-      "Selain itu, dalam kegiatan gerak tubuh, Ananda Abdul mulai menunjukkan kemampuan bergelayut serta melempar benda ke arah tujuan.",
+      "Selain itu, dalam kegiatan gerak tubuh, Ananda Abdul mulai menunjukkan kemampuan bergelayut dan melempar benda ke arah tujuan.",
     );
     expect(draft.content).toContain(
-      "Sementara itu, Ananda Abdul masih membutuhkan dukungan dalam mengoordinasikan mata dan tangan serta membentuk karya dengan berbagai media.",
+      "Sementara itu, Ananda Abdul masih membutuhkan dukungan dalam mengoordinasikan mata dan tangan, juga membentuk karya dengan berbagai media.",
     );
     expect(draft.content).toContain(
       "Untuk mendukung kemampuan tersebut, kegiatan menggambar, menjiplak, dan berkarya dengan beragam media dapat memberi Ananda Abdul kesempatan untuk mencoba dan berkarya.",
@@ -253,16 +252,84 @@ describe("buildNarrativeDraft", () => {
         },
       ],
     });
-    expect(draft.content).toContain(
-      "mengenal fungsi benda di sekitarnya serta mengelompokkan benda berdasarkan cirinya",
-    );
-    expect(draft.content).toContain(
-      "Adapun kemampuan mengenal lambang huruf masih membutuhkan dukungan dan pendampingan melalui kesempatan mengamati, mencoba, dan menemukan.",
-    );
-    expect(draft.content).toContain(
-      "permainan mengelompokkan benda, menyusun pola, dan mencari cara sederhana dapat menjadi kegiatan yang dapat dilakukan bersama Ananda Abdul",
+    expect(draft.content).toBe(
+      "Perkembangan Ananda Abdul dalam mengenal fungsi benda di sekitarnya dan mengelompokkan benda berdasarkan cirinya telah berkembang sesuai harapan. Selain itu, dalam kegiatan menemukan dan memecahkan masalah sederhana, Ananda Abdul mulai menunjukkan kemampuan menggunakan benda dalam permainan simbolik dan mengenali hubungan sebab dan akibat. Adapun kemampuan Ananda Abdul dalam mengenal lambang huruf masih membutuhkan dukungan dan pendampingan melalui kesempatan mengamati, mencoba, dan menemukan. Untuk mendukung kemampuan tersebut, permainan mengelompokkan benda, menyusun pola, dan mencari cara sederhana dapat menjadi kegiatan yang dapat dilakukan bersama Ananda Abdul.",
     );
     expect(draft.content).not.toMatch(/\bkarena\b|\bsehingga\b/i);
+  });
+
+  it("uses a contextual transition instead of repeating 'Selain itu'", () => {
+    const draft = buildNarrativeDraft({
+      studentId: "student",
+      semesterId: "semester",
+      areaId: "area",
+      studentName: "Abdul",
+      areaName: "Kognitif",
+      assessments: [
+        {
+          indicatorId: "strong",
+          rating: "BSB",
+          semanticGroup: "kognitif-1",
+          narrativeLabel: "menemukan cara menggunakan benda",
+          description: "x",
+        },
+        {
+          indicatorId: "expected",
+          rating: "BSH",
+          semanticGroup: "kognitif-2",
+          narrativeLabel: "mengelompokkan benda berdasarkan cirinya",
+          description: "x",
+        },
+        {
+          indicatorId: "emerging",
+          rating: "MB",
+          semanticGroup: "kognitif-3",
+          narrativeLabel: "mengenal lambang bilangan",
+          description: "x",
+        },
+      ],
+    });
+
+    expect(draft.content.match(/Selain itu,/g)).toHaveLength(1);
+    expect(draft.content).toContain(
+      "Dalam kegiatan mengenal simbol dan bilangan, Ananda Abdul juga mulai menunjukkan kemampuan mengenal lambang bilangan.",
+    );
+  });
+
+  it("transitions between support recommendations from different development areas", () => {
+    const draft = buildNarrativeDraft({
+      studentId: "student",
+      semesterId: "semester",
+      areaId: "area",
+      studentName: "Alya",
+      areaName: "Fisik Motorik",
+      assessments: [
+        {
+          indicatorId: "fine-motor",
+          rating: "BB",
+          semanticGroup: "motorik-halus",
+          narrativeLabel: "membentuk karya dengan berbagai media",
+          description: "x",
+          recommendationTags: ["motorik-halus"],
+        },
+        {
+          indicatorId: "language",
+          rating: "BB",
+          semanticGroup: "bahasa-1",
+          narrativeLabel: "memahami cerita yang dibacakan",
+          description: "x",
+          recommendationTags: ["bahasa"],
+        },
+      ],
+    });
+
+    expect(draft.content).toContain(
+      "Untuk mendukung kemampuan tersebut, kegiatan menggambar, menjiplak, dan berkarya dengan beragam media dapat memberi Ananda Alya kesempatan untuk mencoba dan berkarya.",
+    );
+    expect(draft.content).toContain(
+      "Sebagai pilihan lain, kegiatan bercerita, bercakap-cakap, dan membaca bersama dapat menjadi kesempatan untuk mendampingi Ananda Alya.",
+    );
+    expect(draft.content).not.toContain("serta");
   });
 
   it("explains that physical measurements are recorded separately and omitted from narrative", () => {
@@ -328,11 +395,11 @@ describe("buildNarrativeDraft", () => {
   it.each([
     [
       "BSB",
-      "Dalam kegiatan bermusik, Ananda Nara sangat menikmati beragam musik serta memilih lagu yang disukainya.",
+      "Dalam kegiatan bermusik, Ananda Nara sangat menikmati beragam musik dan memilih lagu yang disukainya dengan antusias.",
     ],
     [
       "BSH",
-      "Dalam kegiatan bermusik, Ananda Nara menikmati beragam musik serta memilih lagu yang disukainya.",
+      "Dalam kegiatan bermusik, Ananda Nara menikmati beragam musik dan memilih lagu yang disukainya.",
     ],
     [
       "MB",
@@ -340,7 +407,7 @@ describe("buildNarrativeDraft", () => {
     ],
     [
       "BB",
-      "Dalam kegiatan bermusik, Ananda Nara masih dapat diajak menikmati beragam musik serta memilih lagu yang disukainya.",
+      "Dalam kegiatan bermusik, Ananda Nara masih dapat diajak menikmati beragam musik dan memilih lagu yang disukainya.",
     ],
   ] as const)(
     "describes music interest naturally for %s without treating it as a skill",
@@ -417,6 +484,42 @@ describe("buildNarrativeDraft", () => {
       "Selain itu, Ananda Nara mulai memilih lagu yang disukainya.",
     );
     expect(draft.content).not.toMatch(/lagu kesukaannya.*lagu yang disukai/);
+  });
+
+  it("does not repeat the music activity context across different ratings", () => {
+    const draft = buildNarrativeDraft({
+      studentId: "student",
+      semesterId: "semester",
+      areaId: "area",
+      studentName: "Nara Putri",
+      areaName: "Seni",
+      assessments: [
+        {
+          indicatorId: "music-interest",
+          rating: "BSH",
+          semanticGroup: "seni-1",
+          narrativeLabel: "menikmati beragam musik",
+          description: "Senang mendengarkan berbagai macam musik",
+          narrativeMode: "INTEREST",
+        },
+        {
+          indicatorId: "song-choice",
+          rating: "BSB",
+          semanticGroup: "seni-2",
+          narrativeLabel: "memilih lagu yang disukainya",
+          description: "Memilih jenis lagu yang disukai",
+          narrativeMode: "INTEREST",
+        },
+      ],
+    });
+
+    expect(draft.content.match(/Dalam kegiatan bermusik/g)).toHaveLength(1);
+    expect(draft.content).toContain(
+      "Dalam kegiatan bermusik, Ananda Nara memilih lagu yang disukainya dengan antusias.",
+    );
+    expect(draft.content).toContain(
+      "Selain itu, Ananda Nara menikmati beragam musik.",
+    );
   });
 
   it.each([
