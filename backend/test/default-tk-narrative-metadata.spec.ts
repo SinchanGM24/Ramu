@@ -75,6 +75,73 @@ describe("default TK narrative metadata", () => {
         description: "Menunjukkan rasa empati",
       }).narrativeLabel,
     ).toBe("menunjukkan rasa empati");
-    expect(DEFAULT_TK_NARRATIVE_METADATA_VERSION).toBe(3);
+    expect(
+      defaultTkNarrativeMetadata({
+        areaPosition: 6,
+        subAreaPosition: 1,
+        indicatorPosition: 1,
+        description:
+          "Senang mendengarkan berbagai macam musik atau lagu kesukaannya",
+      }),
+    ).toMatchObject({
+      narrativeLabel: "menikmati beragam musik",
+      narrativeMode: "INTEREST",
+    });
+    expect(
+      defaultTkNarrativeMetadata({
+        areaPosition: 6,
+        subAreaPosition: 2,
+        indicatorPosition: 1,
+        description: "Memilih jenis lagu yang disukai",
+      }),
+    ).toMatchObject({
+      narrativeLabel: "memilih lagu yang disukainya",
+      narrativeMode: "INTEREST",
+    });
+    expect(
+      defaultTkNarrativeMetadata({
+        areaPosition: 6,
+        subAreaPosition: 2,
+        indicatorPosition: 2,
+        description: "Bernyanyi sendiri",
+      }).narrativeMode,
+    ).toBe("DEVELOPMENTAL");
+    expect(
+      defaultTkNarrativeMetadata({
+        areaPosition: 5,
+        subAreaPosition: 1,
+        indicatorPosition: 6,
+        description: "Bangga terhadap hasil karya sendiri",
+      }).narrativeLabel,
+    ).toBe("bangga terhadap hasil karya sendiri");
+    expect(
+      defaultTkNarrativeMetadata({
+        areaPosition: 5,
+        subAreaPosition: 3,
+        indicatorPosition: 1,
+        description:
+          "Menunjukkan antusiasme dalam melakukan permainan kompetitif secara positif",
+      }).narrativeLabel,
+    ).toBe(
+      "menunjukkan antusiasme saat mengikuti permainan kompetitif secara positif",
+    );
+    expect(
+      defaultTkNarrativeMetadata({
+        areaPosition: 6,
+        subAreaPosition: 2,
+        indicatorPosition: 5,
+        description:
+          "Menggunakan dialog, perilaku, dan berbagai materi dalam menceritakan suatu cerita",
+      }).narrativeLabel,
+    ).toBe("menggunakan dialog, perilaku, dan berbagai media saat bercerita");
+    expect(
+      defaultTkNarrativeMetadata({
+        areaPosition: 6,
+        subAreaPosition: 2,
+        indicatorPosition: 9,
+        description: "Mendeskripsikan sesuatu dengan ekspresif yang berirama",
+      }).narrativeLabel,
+    ).toBe("mendeskripsikan sesuatu secara ekspresif dan berirama");
+    expect(DEFAULT_TK_NARRATIVE_METADATA_VERSION).toBe(4);
   });
 });

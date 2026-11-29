@@ -9,10 +9,11 @@ type Metadata = {
   competencyConcept: string;
   narrativeLabel: string;
   observationType: "SKILL" | "SAFETY" | "MEASUREMENT";
+  narrativeMode: "DEVELOPMENTAL" | "INTEREST";
   recommendationTags: string[];
 };
 
-export const DEFAULT_TK_NARRATIVE_METADATA_VERSION = 3;
+export const DEFAULT_TK_NARRATIVE_METADATA_VERSION = 4;
 
 const lowerFirst = (value: string) =>
   value[0] && value[1]?.toLowerCase() === value[1]
@@ -81,7 +82,7 @@ const curatedLabels: Record<string, string[]> = {
     "menunjukkan rasa percaya diri",
     "memahami aturan dan disiplin",
     "menunjukkan sikap gigih",
-    "menghargai hasil karya sendiri",
+    "bangga terhadap hasil karya sendiri",
   ],
   "5.2": [
     "menjaga diri di lingkungan sekitar",
@@ -89,26 +90,26 @@ const curatedLabels: Record<string, string[]> = {
     "berbagi, menolong, dan membantu teman",
   ],
   "5.3": [
-    "antusias dalam permainan kompetitif yang positif",
+    "menunjukkan antusiasme saat mengikuti permainan kompetitif secara positif",
     "menaati aturan permainan",
     "menghargai orang lain",
     "menunjukkan rasa empati",
   ],
   "6.1": [
-    "menikmati musik atau lagu kesukaannya",
+    "menikmati beragam musik",
     "membuat irama dengan alat musik atau benda",
   ],
   "6.2": [
-    "memilih lagu yang disukai",
+    "memilih lagu yang disukainya",
     "bernyanyi secara mandiri",
-    "menggunakan imajinasi dalam bermain peran",
-    "membedakan fantasi dan kenyataan",
-    "bercerita menggunakan dialog dan berbagai bahan",
-    "mengekspresikan gerak mengikuti irama",
+    "menggunakan imajinasi untuk mencerminkan perasaan dalam bermain peran",
+    "membedakan peran fantasi dan kenyataan",
+    "menggunakan dialog, perilaku, dan berbagai media saat bercerita",
+    "mengekspresikan gerakan dengan irama yang bervariasi",
     "menggambar objek di sekitar",
-    "membentuk karya dari objek yang diamati",
-    "mengungkapkan sesuatu dengan ekspresif",
-    "memadukan warna dalam gambar atau karya",
+    "membentuk karya berdasarkan objek yang diamati",
+    "mendeskripsikan sesuatu secara ekspresif dan berirama",
+    "memadukan berbagai warna saat menggambar atau mewarnai",
   ],
 };
 
@@ -118,6 +119,7 @@ export function defaultTkNarrativeMetadata(path: IndicatorPath): Metadata {
     competencyConcept: "kemampuan perkembangan",
     narrativeLabel: lowerFirst(path.description),
     observationType: "SKILL" as const,
+    narrativeMode: "DEVELOPMENTAL" as const,
     recommendationTags: ["kognitif"],
   };
   const label =
@@ -224,6 +226,11 @@ export function defaultTkNarrativeMetadata(path: IndicatorPath): Metadata {
       narrativeLabel: label,
       semanticGroup: `seni-${path.subAreaPosition}`,
       competencyConcept: "ekspresi seni",
+      narrativeMode:
+        (path.subAreaPosition === 1 || path.subAreaPosition === 2) &&
+        path.indicatorPosition === 1
+          ? "INTEREST"
+          : "DEVELOPMENTAL",
       recommendationTags: ["seni"],
     };
   return base;

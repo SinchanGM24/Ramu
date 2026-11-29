@@ -125,7 +125,7 @@ describe("buildNarrativeDraft", () => {
       "Kemampuan Ananda dalam menjiplak bentuk sederhana juga telah berkembang sesuai harapan.",
     );
     expect(content.content).toContain(
-      "Selain itu, Ananda Alya mulai menunjukkan kemampuan melempar benda ke arah tujuan dalam kegiatan yang melibatkan koordinasi dengan benda.",
+      "Selain itu, dalam kegiatan yang melibatkan koordinasi dengan benda, Ananda Alya mulai menunjukkan kemampuan melempar benda ke arah tujuan.",
     );
     expect(content.content).toContain(
       "Adapun kemampuan melompat, meloncat, dan berlari secara terkoordinasi masih membutuhkan dukungan dan pendampingan",
@@ -196,7 +196,7 @@ describe("buildNarrativeDraft", () => {
       "menirukan beragam gerakan serta mengantisipasi gerakan",
     );
     expect(draft.content).toContain(
-      "Selain itu, Ananda Abdul mulai menunjukkan kemampuan bergelayut serta melempar benda ke arah tujuan dalam kegiatan gerak tubuh.",
+      "Selain itu, dalam kegiatan gerak tubuh, Ananda Abdul mulai menunjukkan kemampuan bergelayut serta melempar benda ke arah tujuan.",
     );
     expect(draft.content).toContain(
       "Sementara itu, Ananda Abdul masih membutuhkan dukungan dalam mengoordinasikan mata dan tangan serta membentuk karya dengan berbagai media.",
@@ -327,6 +327,100 @@ describe("buildNarrativeDraft", () => {
 
   it.each([
     [
+      "BSB",
+      "Dalam kegiatan bermusik, Ananda Nara sangat menikmati beragam musik serta memilih lagu yang disukainya.",
+    ],
+    [
+      "BSH",
+      "Dalam kegiatan bermusik, Ananda Nara menikmati beragam musik serta memilih lagu yang disukainya.",
+    ],
+    [
+      "MB",
+      "Dalam kegiatan bermusik, Ananda Nara mulai menikmati beragam musik dan memilih lagu yang disukainya.",
+    ],
+    [
+      "BB",
+      "Dalam kegiatan bermusik, Ananda Nara masih dapat diajak menikmati beragam musik serta memilih lagu yang disukainya.",
+    ],
+  ] as const)(
+    "describes music interest naturally for %s without treating it as a skill",
+    (rating, expectedSentence) => {
+      const draft = buildNarrativeDraft({
+        studentId: "student",
+        semesterId: "semester",
+        areaId: "area",
+        studentName: "Nara Putri",
+        areaName: "Seni",
+        assessments: [
+          {
+            indicatorId: "music-interest",
+            rating,
+            semanticGroup: "seni-1",
+            narrativeLabel: "menikmati beragam musik",
+            description: "Senang mendengarkan berbagai macam musik",
+            narrativeMode: "INTEREST",
+            recommendationTags: ["seni"],
+          },
+          {
+            indicatorId: "song-choice",
+            rating,
+            semanticGroup: "seni-2",
+            narrativeLabel: "memilih lagu yang disukainya",
+            description: "Memilih jenis lagu yang disukai",
+            narrativeMode: "INTEREST",
+            recommendationTags: ["seni"],
+          },
+        ],
+      });
+
+      expect(draft.content).toContain(expectedSentence);
+      expect(draft.content).not.toContain("Perkembangan Ananda Nara dalam");
+      expect(draft.coveredIndicatorIds).toEqual([
+        "music-interest",
+        "song-choice",
+      ]);
+      expect(draft.omittedIndicatorIds).toEqual([]);
+    },
+  );
+
+  it("keeps music interest transitions connected when the indicators have different ratings", () => {
+    const draft = buildNarrativeDraft({
+      studentId: "student",
+      semesterId: "semester",
+      areaId: "area",
+      studentName: "Nara Putri",
+      areaName: "Seni",
+      assessments: [
+        {
+          indicatorId: "music-interest",
+          rating: "BSH",
+          semanticGroup: "seni-1",
+          narrativeLabel: "menikmati beragam musik",
+          description: "Senang mendengarkan berbagai macam musik",
+          narrativeMode: "INTEREST",
+        },
+        {
+          indicatorId: "song-choice",
+          rating: "MB",
+          semanticGroup: "seni-2",
+          narrativeLabel: "memilih lagu yang disukainya",
+          description: "Memilih jenis lagu yang disukai",
+          narrativeMode: "INTEREST",
+        },
+      ],
+    });
+
+    expect(draft.content).toContain(
+      "Dalam kegiatan bermusik, Ananda Nara menikmati beragam musik.",
+    );
+    expect(draft.content).toContain(
+      "Selain itu, Ananda Nara mulai memilih lagu yang disukainya.",
+    );
+    expect(draft.content).not.toMatch(/lagu kesukaannya.*lagu yang disukai/);
+  });
+
+  it.each([
+    [
       "Nilai-Nilai Agama dan Moral",
       "agama-dan-moral",
       "mengucapkan salam dan membalas salam",
@@ -384,9 +478,9 @@ describe("buildNarrativeDraft", () => {
         {
           indicatorId: "1",
           rating: "MB" as const,
-          semanticGroup: "bahasa-1",
-          narrativeLabel: "menyimak cerita",
-          description: "menyimak cerita",
+          semanticGroup: "seni-1",
+          narrativeLabel: "menikmati beragam musik",
+          description: "menikmati beragam musik",
           recommendationTags: ["bahasa"],
           metadataVersion: 2,
         },
@@ -397,12 +491,24 @@ describe("buildNarrativeDraft", () => {
       assessments: [
         {
           ...base.assessments[0],
-          narrativeLabel: "memahami cerita yang dibacakan",
+          narrativeLabel: "menikmati berbagai jenis musik",
         },
       ],
     };
     expect(buildNarrativeDraft(base).signature).not.toBe(
       buildNarrativeDraft(renamed).signature,
+    );
+    const reclassified = {
+      ...base,
+      assessments: [
+        {
+          ...base.assessments[0],
+          narrativeMode: "INTEREST" as const,
+        },
+      ],
+    };
+    expect(buildNarrativeDraft(base).signature).not.toBe(
+      buildNarrativeDraft(reclassified).signature,
     );
   });
 

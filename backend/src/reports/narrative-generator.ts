@@ -1,7 +1,8 @@
 import { createHash } from "crypto";
 
-export const SMART_NARRATIVE_ENGINE_VERSION = "1.5.0";
+export const SMART_NARRATIVE_ENGINE_VERSION = "1.5.1";
 export type NarrativeRating = "BB" | "MB" | "BSH" | "BSB";
+export type NarrativeMode = "DEVELOPMENTAL" | "INTEREST";
 export type NarrativeAssessment = {
   indicatorId: string;
   rating: NarrativeRating;
@@ -9,6 +10,7 @@ export type NarrativeAssessment = {
   semanticGroup?: string | null;
   narrativeLabel?: string | null;
   observationType?: "SKILL" | "SAFETY" | "MEASUREMENT" | null;
+  narrativeMode?: NarrativeMode | null;
   recommendationTags?: string[] | null;
   metadataVersion?: number | null;
 };
@@ -184,6 +186,49 @@ function languageFor(items: NarrativeAssessment[]) {
   );
 }
 
+function interestSentence(
+  items: NarrativeAssessment[],
+  rating: NarrativeRating,
+  name: string,
+  hasPreviousContent: boolean,
+) {
+  const includesMusic = items.some((item) => item.semanticGroup === "seni-1");
+  const includesSongChoice = items.some(
+    (item) => item.semanticGroup === "seni-2",
+  );
+  if (!includesMusic && !includesSongChoice)
+    throw new Error(
+      "Interest narrative metadata must use a supported music semantic group.",
+    );
+
+  const actions =
+    includesMusic && includesSongChoice
+      ? rating === "BSB"
+        ? "sangat menikmati beragam musik serta memilih lagu yang disukainya"
+        : rating === "MB"
+          ? "mulai menikmati beragam musik dan memilih lagu yang disukainya"
+          : "menikmati beragam musik serta memilih lagu yang disukainya"
+      : includesMusic
+        ? rating === "BSB"
+          ? "sangat menikmati beragam musik"
+          : rating === "MB"
+            ? "mulai menikmati beragam musik"
+            : "menikmati beragam musik"
+        : rating === "BSB"
+          ? "memilih lagu yang disukainya dengan antusias"
+          : rating === "MB"
+            ? "mulai memilih lagu yang disukainya"
+            : "memilih lagu yang disukainya";
+  const activity =
+    includesMusic || !hasPreviousContent
+      ? "Dalam kegiatan bermusik, "
+      : "Selain itu, ";
+  const subject = `Ananda ${name}`;
+  if (rating === "BB")
+    return `${activity}${subject} masih dapat diajak ${actions}.`;
+  return `${activity}${subject} ${actions}.`;
+}
+
 function signature(input: {
   studentId: string;
   semesterId: string;
@@ -199,6 +244,7 @@ function signature(input: {
           item.semanticGroup ?? "",
           item.narrativeLabel ?? "",
           item.observationType ?? "",
+          item.narrativeMode ?? "",
           [...(item.recommendationTags ?? [])].sort(),
           item.metadataVersion ?? 0,
         ] as const,
@@ -233,6 +279,14 @@ export function buildNarrativeDraft(input: {
   const usable = input.assessments.filter(
     (item) => item.observationType !== "MEASUREMENT",
   );
+  const developmental = usable.filter(
+    (item) => item.narrativeMode !== "INTEREST",
+  );
+  const interestByRating = (rating: NarrativeRating) =>
+    usable.filter(
+      (item) =>
+        item.narrativeMode === "INTEREST" && item.rating === rating,
+    );
   if (omitted.length)
     warnings.push(
       "Informasi pengukuran pertumbuhan tidak dimasukkan ke dalam narasi otomatis. Berat badan, tinggi badan, dan lingkar kepala dapat dicatat terpisah pada bagian Data Akhir Semester.",
@@ -246,7 +300,7 @@ export function buildNarrativeDraft(input: {
     );
   const name = displayName(input.studentName, input.nickname);
   const byRating = (rating: NarrativeRating) =>
-    usable.filter((item) => item.rating === rating);
+    developmental.filter((item) => item.rating === rating);
   const veryStrong = byRating("BSB");
   const strong = byRating("BSH");
   const emerging = byRating("MB");
@@ -256,6 +310,10 @@ export function buildNarrativeDraft(input: {
     lines.push(
       `Perkembangan Ananda ${name} dalam ${labels(veryStrong)} tampak sangat baik.`,
     );
+  if (interestByRating("BSB").length)
+    lines.push(
+      interestSentence(interestByRating("BSB"), "BSB", name, lines.length > 0),
+    );
   if (strong.length && veryStrong.length)
     lines.push(
       `Kemampuan Ananda dalam ${labels(strong)} juga telah berkembang sesuai harapan.`,
@@ -264,14 +322,22 @@ export function buildNarrativeDraft(input: {
     lines.push(
       `Perkembangan Ananda ${name} dalam ${labels(strong)} telah berkembang sesuai harapan.`,
     );
+  if (interestByRating("BSH").length)
+    lines.push(
+      interestSentence(interestByRating("BSH"), "BSH", name, lines.length > 0),
+    );
   if (emerging.length) {
     const transition = lines.length ? "Selain itu, " : "";
     lines.push(
       lines.length
-        ? `${transition}Ananda ${name} mulai menunjukkan kemampuan ${labels(emerging)} dalam ${contextFor(emerging)}.`
+        ? `${transition}dalam ${contextFor(emerging)}, Ananda ${name} mulai menunjukkan kemampuan ${labels(emerging)}.`
         : `Perkembangan Ananda ${name} dalam ${labels(emerging)} mulai terlihat.`,
     );
   }
+  if (interestByRating("MB").length)
+    lines.push(
+      interestSentence(interestByRating("MB"), "MB", name, lines.length > 0),
+    );
   if (support.length) {
     const followsPreviousTopic = [...veryStrong, ...strong, ...emerging].some(
       (item) => topicFor([item]) === topicFor(support),
@@ -303,6 +369,10 @@ export function buildNarrativeDraft(input: {
         `Untuk mendukung kemampuan tersebut, ${languageFor(support).recommendation(lowerFirst(joinNaturally(tags.slice(0, 2))), name)}.`,
       );
   }
+  if (interestByRating("BB").length)
+    lines.push(
+      interestSentence(interestByRating("BB"), "BB", name, lines.length > 0),
+    );
   if (
     !emerging.length &&
     !support.length &&
