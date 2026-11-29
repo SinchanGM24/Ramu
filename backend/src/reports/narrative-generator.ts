@@ -1,6 +1,6 @@
 import { createHash } from "crypto";
 
-export const SMART_NARRATIVE_ENGINE_VERSION = "1.5.3";
+export const SMART_NARRATIVE_ENGINE_VERSION = "1.5.4";
 export type NarrativeRating = "BB" | "MB" | "BSH" | "BSB";
 export type NarrativeMode = "DEVELOPMENTAL" | "INTEREST";
 export type NarrativeAssessment = {
@@ -46,10 +46,8 @@ const lowerFirst = (value: string) =>
 const joinNaturally = (items: string[]) => {
   if (items.length < 2) return items[0] ?? "";
   const hasInternalConjunction = items[0].includes(" dan ");
-  if (hasInternalConjunction)
-    return `${items.slice(0, -1).join(", ")}, juga ${items.at(-1)}`;
   return items.length === 2
-    ? `${items[0]} dan ${items[1]}`
+    ? `${items[0]}${hasInternalConjunction ? ", dan " : " dan "}${items[1]}`
     : `${items.slice(0, -1).join(", ")}, dan ${items.at(-1)}`;
 };
 const displayName = (name: string, nickname?: string | null) =>
@@ -98,6 +96,20 @@ function labels(items: NarrativeAssessment[], limit = 2) {
   return joinNaturally(
     selectedItems(items, limit).map((item) => labelFor(item)),
   );
+}
+
+function pairedSupportLabels(items: NarrativeAssessment[]) {
+  const selected = selectedItems(items);
+  const first = selected[0];
+  const second = selected[1];
+  if (
+    selected.length !== 2 ||
+    !first ||
+    !second ||
+    !labelFor(first).includes(" dan ")
+  )
+    return null;
+  return `baik saat ${labelFor(first)} maupun saat ${labelFor(second)}`;
 }
 
 function contextFor(items: NarrativeAssessment[]) {
@@ -373,7 +385,17 @@ export function buildNarrativeDraft(input: {
     const followsPreviousTopic = [...veryStrong, ...strong, ...emerging].some(
       (item) => topicFor([item]) === topicFor(support),
     );
-    if (followsPreviousTopic) {
+    const parallelSupportLabels = pairedSupportLabels(support);
+    if (parallelSupportLabels) {
+      const opening = followsPreviousTopic
+        ? `Adapun Ananda ${name}`
+        : lines.length
+          ? `Sementara itu, Ananda ${name}`
+          : `Perkembangan Ananda ${name}`;
+      lines.push(
+        `${opening} masih membutuhkan dukungan dan pendampingan, ${parallelSupportLabels}.`,
+      );
+    } else if (followsPreviousTopic) {
       lines.push(
         `Adapun kemampuan Ananda ${name} dalam ${labels(support)} masih membutuhkan dukungan dan pendampingan ${languageFor(support).support}.`,
       );

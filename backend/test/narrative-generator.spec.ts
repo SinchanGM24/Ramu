@@ -198,12 +198,81 @@ describe("buildNarrativeDraft", () => {
       "Selain itu, dalam kegiatan gerak tubuh, Ananda Abdul mulai menunjukkan kemampuan bergelayut dan melempar benda ke arah tujuan.",
     );
     expect(draft.content).toContain(
-      "Sementara itu, Ananda Abdul masih membutuhkan dukungan dalam mengoordinasikan mata dan tangan, juga membentuk karya dengan berbagai media.",
+      "Sementara itu, Ananda Abdul masih membutuhkan dukungan dan pendampingan, baik saat mengoordinasikan mata dan tangan maupun saat membentuk karya dengan berbagai media.",
     );
     expect(draft.content).toContain(
       "Untuk mendukung kemampuan tersebut, kegiatan menggambar, menjiplak, dan berkarya dengan beragam media dapat memberi Ananda Abdul kesempatan untuk mencoba dan berkarya.",
     );
     expect(draft.content).not.toContain("motorik halus");
+  });
+
+  it("uses parallel alternatives for paired support labels with an internal conjunction", () => {
+    const draft = buildNarrativeDraft({
+      studentId: "student",
+      semesterId: "semester",
+      areaId: "area",
+      studentName: "Abdul",
+      areaName: "Fisik Motorik",
+      assessments: [
+        {
+          indicatorId: "strong-fine-motor",
+          rating: "BSH",
+          semanticGroup: "motorik-halus",
+          narrativeLabel: "mengontrol gerakan tangan",
+          description: "x",
+        },
+        {
+          indicatorId: "support-coordination",
+          rating: "BB",
+          semanticGroup: "motorik-halus",
+          narrativeLabel: "mengoordinasikan mata dan tangan",
+          description: "x",
+          recommendationTags: ["motorik-halus"],
+        },
+        {
+          indicatorId: "support-art",
+          rating: "BB",
+          semanticGroup: "motorik-halus",
+          narrativeLabel: "membentuk karya dengan berbagai media",
+          description: "x",
+          recommendationTags: ["motorik-halus"],
+        },
+      ],
+    });
+
+    expect(draft.content).toContain(
+      "Adapun Ananda Abdul masih membutuhkan dukungan dan pendampingan, baik saat mengoordinasikan mata dan tangan maupun saat membentuk karya dengan berbagai media.",
+    );
+  });
+
+  it("separates an internal conjunction from the final paired 'dan'", () => {
+    const draft = buildNarrativeDraft({
+      studentId: "student",
+      semesterId: "semester",
+      areaId: "area",
+      studentName: "Alya",
+      areaName: "Fisik Motorik",
+      assessments: [
+        {
+          indicatorId: "gross-motor",
+          rating: "BSH",
+          semanticGroup: "motorik-kasar",
+          narrativeLabel: "melompat, meloncat, dan berlari secara terkoordinasi",
+          description: "x",
+        },
+        {
+          indicatorId: "object-coordination",
+          rating: "BSH",
+          semanticGroup: "koordinasi-objek",
+          narrativeLabel: "melempar benda ke arah tujuan",
+          description: "x",
+        },
+      ],
+    });
+
+    expect(draft.content).toContain(
+      "Perkembangan Ananda Alya dalam melompat, meloncat, dan berlari secara terkoordinasi, dan melempar benda ke arah tujuan telah berkembang sesuai harapan.",
+    );
   });
 
   it("keeps cognitive observations connected without adding unsupported causes", () => {
