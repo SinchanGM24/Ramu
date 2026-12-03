@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { reportPreviewHref } from "@/features/reports/utils/report-navigation";
 import { RevisionRequestForm } from "./revision-request-form";
 import { ReviewStatus } from "./review-status";
+import { ReviewSummarySection } from "./review-summary-section";
 import type { ReviewReport } from "../types";
 
 type ReviewDetailDialogProps = {
@@ -55,6 +56,7 @@ export function ReviewDetailDialog({
 					<SummaryItem label="Dikirim untuk ditinjau" value={submittedAt(report.submitted_at)} />
 				</div>
 			</section>
+			<ReviewSummarySection reportId={report.id} />
 
 			<Link href={reportPreviewHref(report.id, "review")} className="mt-4 inline-flex">
 				<Button variant="secondary">

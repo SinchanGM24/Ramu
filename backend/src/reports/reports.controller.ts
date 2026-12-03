@@ -313,6 +313,45 @@ export class ReportsController implements OnModuleInit {
     );
   }
 
+  @Get(":id/review-summary")
+  async reviewSummary(@Req() request: FastifyRequest, @Param("id") id: string) {
+    const actor = this.auth.require(request, ["SCHOOL_ADMIN", "PRINCIPAL"]);
+    return this.db.transaction(async (client) => {
+      const report = (await client.query(
+        "SELECT student_id,semester_id FROM reports WHERE id=$1 AND school_id=$2 AND status IN ('SUBMITTED','IN_REVIEW')",
+        [id, actor.schoolId],
+      )).rows[0];
+      if (!report) throw new NotFoundException("Raport untuk ditinjau tidak ditemukan.");
+      const values = [actor.schoolId, report.student_id, report.semester_id];
+      const areas = (await client.query(
+        `SELECT da.name, COUNT(*) FILTER (WHERE opt.code='BB')::int AS bb,
+          COUNT(*) FILTER (WHERE opt.code='MB')::int AS mb,
+          COUNT(*) FILTER (WHERE opt.code='BSH')::int AS bsh,
+          COUNT(*) FILTER (WHERE opt.code='BSB')::int AS bsb,
+          COUNT(*) FILTER (WHERE assessment.id IS NULL)::int AS unfilled
+        FROM development_areas da
+        JOIN assessment_frameworks f ON f.id=da.framework_id AND f.school_id=$1
+        JOIN sub_areas sub ON sub.development_area_id=da.id AND sub.school_id=$1
+        JOIN indicators i ON i.sub_area_id=sub.id AND i.school_id=$1
+        LEFT JOIN student_assessments assessment ON assessment.indicator_id=i.id AND assessment.school_id=$1 AND assessment.student_id=$2 AND assessment.semester_id=$3
+        LEFT JOIN assessment_scale_options opt ON opt.id=assessment.scale_option_id AND opt.school_id=$1
+        WHERE da.school_id=$1 AND f.name=$4 AND f.is_active
+        GROUP BY da.id,da.name,da.position ORDER BY da.position`,
+        [...values, DEFAULT_TK_TEMPLATE_NAME],
+      )).rows;
+      const growth = (await client.query(
+        "SELECT weight_kg,height_cm,head_circumference_cm FROM growth_records WHERE school_id=$1 AND student_id=$2 AND semester_id=$3", values,
+      )).rows[0] ?? null;
+      const attendance = (await client.query(
+        "SELECT sick_days,permission_days,unexcused_days FROM attendance_summaries WHERE school_id=$1 AND student_id=$2 AND semester_id=$3", values,
+      )).rows[0] ?? null;
+      const extracurricular = (await client.query(
+        "SELECT activity_name,grade FROM extracurricular_records WHERE school_id=$1 AND student_id=$2 AND semester_id=$3 ORDER BY activity_name", values,
+      )).rows;
+      return { areas, growth, attendance, extracurricular };
+    }, actor.schoolId);
+  }
+
   @Get("publishable-ids")
   async publishableIds(
     @Req() request: FastifyRequest,
@@ -875,6 +914,12 @@ export class ReportsController implements OnModuleInit {
             [report.student_id, report.semester_id],
           )
         ).rows[0] ?? null;
+      const extracurricular = (
+        await client.query(
+          "SELECT activity_name,grade FROM extracurricular_records WHERE school_id=$1 AND student_id=$2 AND semester_id=$3 ORDER BY activity_name",
+          [actor.schoolId, report.student_id, report.semester_id],
+        )
+      ).rows;
       return {
         report,
         school: {
@@ -886,6 +931,7 @@ export class ReportsController implements OnModuleInit {
         assessments,
         growth,
         attendance,
+        extracurricular,
       };
     }, actor.schoolId);
   }

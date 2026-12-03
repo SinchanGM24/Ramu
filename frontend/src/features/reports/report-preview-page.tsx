@@ -12,6 +12,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { api, ApiError } from "@/lib/api";
 import { FormalAssessmentTable } from "./presentation/formal-assessment-table";
 import { ReportScaleLegend } from "./presentation/report-scale-legend";
+import { ReportSemesterInformation } from "./presentation/report-semester-information";
 import { PublishedReportPage } from "./published-report-page";
 import { getReportReturnTarget } from "./utils/report-navigation";
 
@@ -24,6 +25,13 @@ type Data = {
 		description: string;
 		scale_code?: string | null;
 	}[];
+	growth: {
+		weight_kg: number | string | null;
+		height_cm: number | string | null;
+		head_circumference_cm: number | string | null;
+	} | null;
+	attendance: { sick_days: number; permission_days: number; unexcused_days: number } | null;
+	extracurricular: { activity_name: string; grade: string }[];
 };
 
 type PublishedVersionState = { current_status: string };
@@ -133,6 +141,11 @@ function ReportPreviewContent({ id }: { id: string }) {
 						</div>
 					</section>
 				))}
+				<ReportSemesterInformation
+					growth={data.growth}
+					attendance={data.attendance}
+					extracurricular={data.extracurricular}
+				/>
 			</article>
 		</>
 	);
