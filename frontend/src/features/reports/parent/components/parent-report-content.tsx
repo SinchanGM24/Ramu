@@ -4,16 +4,28 @@ import { ReportScaleLegend } from "@/features/reports/presentation/report-scale-
 import { ParentReportToolbar } from "./parent-report-toolbar";
 import type { ParentReport, ParentReportItem } from "../types";
 
-type ParentReportContentProps = { error: string; report: ParentReport; onDownload: () => void };
+type ParentReportContentProps = {
+	error: string;
+	report: ParentReport;
+	onDownload: () => void;
+	showToolbar?: boolean;
+};
 
-export function ParentReportContent({ error, report, onDownload }: ParentReportContentProps) {
+export function ParentReportContent({
+	error,
+	report,
+	onDownload,
+	showToolbar = true,
+}: ParentReportContentProps) {
 	const areas = useMemo(() => groupAreas(report.assessments ?? []), [report.assessments]);
 	const narratives = new Map((report.narratives ?? []).map((item) => [item.name, item.content]));
 	return (
 		<main className="min-h-screen bg-[#f8f5ed]">
-			<ParentReportToolbar studentName={report.student?.name} onDownload={onDownload} />
+			{showToolbar ? (
+				<ParentReportToolbar studentName={report.student?.name} onDownload={onDownload} />
+			) : null}
 			<article className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
-				<section className="rounded-[1.75rem] bg-[#2c704d] p-6 text-white shadow-[0_16px_32px_rgba(31,93,62,0.2)] sm:p-8">
+				<section className="rounded-[1.75rem] bg-[#2c704d] p-6 text-white shadow-[0_16px_32px_rgba(31,93,62,0.2)] print:rounded-none print:bg-white print:text-black print:shadow-none sm:p-8">
 					<p>Laporan Perkembangan Anak Didik</p>
 					<h1 className="mt-2 text-2xl font-bold tracking-[-0.035em] sm:text-3xl">
 						{report.student?.name}

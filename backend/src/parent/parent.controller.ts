@@ -35,7 +35,7 @@ export class ParentController {
 
   @Post("book/verify")
   async verifyBook(@Body() body: unknown, @Res({ passthrough: true }) reply: FastifyReply, @Req() request: FastifyRequest) {
-    const input = z.object({ studentNumber: z.string().trim().min(1).max(50), token: z.string().min(32).max(128) }).parse(body);
+    const input = z.object({ studentNumber: z.string().trim().min(1).max(50), token: z.string().min(22).max(128) }).parse(body);
     const ip = rateLimitFingerprint(request.ip ?? "unknown");
     await this.rateLimiter.assert({ key: `book-verify:ip:${ip}`, limit: 120, windowMs: fifteenMinutes });
     await this.rateLimiter.assert({ key: `book-verify:token:${ip}:${rateLimitFingerprint(input.token)}`, limit: 30, windowMs: fifteenMinutes });

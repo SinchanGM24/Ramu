@@ -48,7 +48,7 @@ export class ReportDeliveriesController {
   @Post("reports/:reportId/book-share")
   async shareBook(@Req() request: FastifyRequest, @Param("reportId") reportId: string, @Body() body: unknown) {
     const actor = this.auth.require(request, ["SCHOOL_ADMIN", "TEACHER"]);
-    const input = z.object({ guardianContactId: z.string().guid(), token: z.string().min(32).max(128) }).parse(body);
+    const input = z.object({ guardianContactId: z.string().guid(), token: z.string().min(22).max(128) }).parse(body);
     return this.db.transaction(async (client) => {
       if (actor.role === "TEACHER") await assertReportAccess(client, actor, reportId);
       const row = (await client.query<{

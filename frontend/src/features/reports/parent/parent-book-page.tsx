@@ -1,12 +1,12 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { api, ApiError, API_URL } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { notifyActionError } from "@/lib/action-notifications";
 import { Button } from "@/components/ui/button";
 import { ParentBookAccessForm } from "./components/parent-book-access-form";
 import { ParentBookReportList } from "./components/parent-book-report-list";
-import { ParentReportContent } from "./components/parent-report-content";
+import { ParentStoredPdfView } from "./components/parent-stored-pdf-view";
 import type { ParentBook, ParentReport } from "./types";
 
 export function ParentBookPage() {
@@ -79,28 +79,6 @@ export function ParentBookPage() {
 		}
 	}
 
-	async function download() {
-		try {
-			const response = await fetch(`${API_URL}/api/parent/book/versions/${selectedId}/pdf`, {
-				credentials: "include",
-			});
-			if (!response.ok) {
-				await handleReportError("PDF raport belum dapat diunduh.");
-				notifyActionError("PDF raport belum dapat diunduh. Silakan coba lagi.");
-				return;
-			}
-			const url = URL.createObjectURL(await response.blob());
-			const link = document.createElement("a");
-			link.href = url;
-			link.download = "raport-anak.pdf";
-			link.click();
-			URL.revokeObjectURL(url);
-		} catch {
-			await handleReportError("PDF raport belum dapat diunduh.");
-			notifyActionError("PDF raport belum dapat diunduh. Silakan coba lagi.");
-		}
-	}
-
 	if (report)
 		return (
 			<>
@@ -109,7 +87,11 @@ export function ParentBookPage() {
 						Kembali ke buku raport
 					</Button>
 				</div>
-				<ParentReportContent report={report} error={error} onDownload={() => void download()} />
+				<ParentStoredPdfView
+					report={report}
+					error={error}
+					path={`/parent/book/versions/${selectedId}/pdf`}
+				/>
 			</>
 		);
 	return (
