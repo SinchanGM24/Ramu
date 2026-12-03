@@ -8,6 +8,7 @@ import { PeriodFilters } from "@/components/shared/period-filters";
 import { Card } from "@/components/ui/card";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { api } from "@/lib/api";
+import { notifyActionSuccess } from "@/lib/action-notifications";
 import { authSessionQueryOptions } from "@/features/auth/session";
 import { ArchivedStudentsList } from "./components/archived-students-list";
 import { ArchiveHistoryList } from "./components/archive-history-list";
@@ -24,7 +25,6 @@ export function ArchivePage() {
 		[historyPage, setHistoryPage] = useState(1),
 		[month, setMonth] = useState(""),
 		[year, setYear] = useState(""),
-		[notice, setNotice] = useState(""),
 		[error, setError] = useState(""),
 		[reversingStudentId, setReversingStudentId] = useState<string | null>(null),
 		[selectedStudent, setSelectedStudent] = useState<ArchivedStudent | null>(null);
@@ -56,7 +56,6 @@ export function ArchivePage() {
 	async function reverse(studentId: string, reason: string) {
 		if (reversingStudentId) return;
 		setError("");
-		setNotice("");
 		setReversingStudentId(studentId);
 		try {
 			await api("/lifecycle/graduations/reverse", {
@@ -71,7 +70,7 @@ export function ArchivePage() {
 					reason,
 				}),
 			});
-			setNotice("Kelulusan dibatalkan dan murid kembali aktif.");
+			notifyActionSuccess("Kelulusan dibatalkan dan murid kembali aktif.");
 			setSelectedStudent(null);
 			await Promise.all([
 				qc.invalidateQueries({ queryKey: ["students"] }),
@@ -96,14 +95,6 @@ export function ArchivePage() {
 					className="mb-4 rounded-xl border border-red-100 bg-red-50 p-3 text-sm text-red-700"
 				>
 					{error}
-				</p>
-			)}
-			{notice && (
-				<p
-					role="status"
-					className="mb-4 rounded-xl border border-emerald-100 bg-emerald-50 p-3 text-sm text-emerald-700"
-				>
-					{notice}
 				</p>
 			)}
 			<Card>

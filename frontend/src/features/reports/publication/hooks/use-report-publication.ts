@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { api } from "@/lib/api";
-import { notifyActionError } from "@/lib/action-notifications";
+import { notifyActionError, notifyActionSuccess } from "@/lib/action-notifications";
 import { authSessionQueryOptions } from "@/features/auth/session";
 import type { DeliveryFilter, PublicationPage, Semester } from "../types";
 
@@ -47,7 +47,7 @@ export function useReportPublication() {
 		mutationFn: (reportId: string) => api(`/reports/${reportId}/publish`, { method: "POST" }),
 		onMutate: () => setNotice(""),
 		onSuccess: async () => {
-			setNotice("Raport berhasil diterbitkan dan siap dikirim kepada wali.");
+			notifyActionSuccess("Raport berhasil diterbitkan dan siap dikirim kepada wali.");
 			await queryClient.invalidateQueries({ queryKey: ["reports", semesterId] });
 			await queryClient.invalidateQueries({ queryKey: ["reports"] });
 		},
@@ -103,16 +103,12 @@ export function useReportPublication() {
 		if (publicationJob.data.failed_count || publicationJob.data.status === "FAILED")
 			notifyActionError(
 				publicationJob.data.failed_count
-					? `${publicationJob.data.failed_count} raport belum dapat diterbitkan. Periksa daftar publikasi lalu coba lagi.`
+					? `${publicationJob.data.completed_count} raport berhasil diterbitkan; ${publicationJob.data.failed_count} raport belum dapat diterbitkan. Periksa daftar publikasi lalu coba lagi.`
 					: "Publikasi raport belum dapat diselesaikan. Periksa daftar publikasi lalu coba lagi.",
 			);
-		setNotice(
-			publicationJob.data.status === "FAILED" && !publicationJob.data.failed_count
-				? "Publikasi raport belum dapat diselesaikan."
-				: publicationJob.data.failed_count
-					? `${publicationJob.data.completed_count} raport berhasil diterbitkan. ${publicationJob.data.failed_count} raport belum dapat diterbitkan.`
-					: "Seluruh raport batch berhasil diterbitkan dan siap dikirim kepada wali.",
-		);
+		if (publicationJob.data.status === "COMPLETED" && !publicationJob.data.failed_count)
+			notifyActionSuccess("Seluruh raport berhasil diterbitkan dan siap dikirim kepada wali.");
+		setNotice("");
 		void queryClient.invalidateQueries({ queryKey: ["reports", semesterId] });
 		void queryClient.invalidateQueries({ queryKey: ["reports"] });
 		setPublicationJobId(null);

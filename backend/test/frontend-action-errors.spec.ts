@@ -1,10 +1,22 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, ApiError } from "../../frontend/src/lib/api";
-import { ACTION_ERROR_EVENT } from "../../frontend/src/lib/action-notifications";
+import { ACTION_ERROR_EVENT, ACTION_SUCCESS_EVENT, notifyActionSuccess } from "../../frontend/src/lib/action-notifications";
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("action error notifications", () => {
+  it("emits a success notification only when explicitly requested", async () => {
+    const target = new EventTarget();
+    const messages: string[] = [];
+    target.addEventListener(ACTION_SUCCESS_EVENT, (event) => messages.push((event as CustomEvent<string>).detail));
+    vi.stubGlobal("window", target);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status: 200 })));
+    await api("/reports/report-1/assessments/indicator-1", { method: "PUT" });
+    expect(messages).toEqual([]);
+    notifyActionSuccess("Raport berhasil diterbitkan dan siap dikirim kepada wali.");
+    expect(messages).toEqual(["Raport berhasil diterbitkan dan siap dikirim kepada wali."]);
+  });
+
   it("shows the server message for a failed action", async () => {
     const target = new EventTarget();
     const messages: string[] = [];

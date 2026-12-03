@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "@/components/shared/page-header";
 import { api, ApiError } from "@/lib/api";
+import { notifyActionSuccess } from "@/lib/action-notifications";
 import { ReviewDetailDialog } from "./components/review-detail-dialog";
 import { ReviewFeedback } from "./components/review-feedback";
 import { ReviewQueue } from "./components/review-queue";
@@ -30,13 +31,15 @@ export function ReportReviewPage() {
 		}) =>
 			api(`/reports/${id}/transition`, { method: "POST", body: JSON.stringify({ action, note }) }),
 		onSuccess: (_, variables) => {
-			setNotice(
-				variables.action === "review"
-					? "Raport mulai ditinjau."
-					: variables.action === "approve"
+			if (variables.action === "review") setNotice("Raport mulai ditinjau.");
+			else {
+				setNotice(undefined);
+				notifyActionSuccess(
+					variables.action === "approve"
 						? "Raport telah disetujui."
 						: "Raport dikembalikan untuk direvisi.",
-			);
+				);
+			}
 			if (variables.action === "review") {
 				setSelectedReport((current) =>
 					current?.id === variables.id ? { ...current, status: "IN_REVIEW" } : current,
