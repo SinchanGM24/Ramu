@@ -6,6 +6,7 @@ import { Plus } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { notifyActionSuccess } from "@/lib/action-notifications";
 import { authSessionQueryOptions } from "@/features/auth/session";
 import { StudentAdmissionRequests } from "./components/student-admission-requests";
 import { StudentCreateDialog } from "./components/student-create-dialog";
@@ -42,6 +43,11 @@ export function StudentsPage() {
 			setModalOpen(false);
 			setRequestToResubmit(null);
 			if (result.requestPending) setTab("requests");
+			notifyActionSuccess(
+				result.requestPending
+					? "Pengajuan murid telah dikirim untuk ditinjau."
+					: "Murid berhasil ditambahkan.",
+			);
 			await queryClient.invalidateQueries({ queryKey: ["students"] });
 			await queryClient.invalidateQueries({ queryKey: ["student-requests"] });
 		} catch (error) {

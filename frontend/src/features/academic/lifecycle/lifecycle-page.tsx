@@ -28,7 +28,7 @@ export function LifecyclePage() {
 	return (
 		<>
 			<LifecycleHeader isTeacher={Boolean(page.isTeacher)} />
-			<LifecycleFeedback error={page.error} notice={page.notice} />
+			<LifecycleFeedback error={page.error} />
 			{page.isTeacher ? (
 				<TeacherProposalList
 					proposals={page.proposals.data ?? []}

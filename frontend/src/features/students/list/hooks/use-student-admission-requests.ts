@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { notifyActionSuccess } from "@/lib/action-notifications";
 import type { AdmissionRequest } from "../types";
 
 export function useStudentAdmissionRequests(enabled: boolean) {
@@ -23,7 +24,12 @@ export function useStudentAdmissionRequests(enabled: boolean) {
 				method: "POST",
 				body: JSON.stringify({ decision, note }),
 			}),
-		onSuccess: () => {
+		onSuccess: (_, variables) => {
+			notifyActionSuccess(
+				variables.decision === "APPROVED"
+					? "Pengajuan murid telah disetujui."
+					: "Pengajuan murid telah ditolak.",
+			);
 			void queryClient.invalidateQueries({ queryKey: ["student-requests"] });
 			void queryClient.invalidateQueries({ queryKey: ["students"] });
 		},

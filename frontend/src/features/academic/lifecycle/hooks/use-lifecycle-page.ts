@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { notifyActionSuccess } from "@/lib/action-notifications";
 import { authSessionQueryOptions } from "@/features/auth/session";
 import { useLifecycleProposals } from "./use-lifecycle-proposals";
 import { useLifecycleStudents } from "./use-lifecycle-students";
@@ -10,7 +11,6 @@ export function useLifecyclePage() {
 	const queryClient = useQueryClient();
 	const [mode, setMode] = useState<LifecycleMode>("transfer");
 	const [isActionOpen, setActionOpen] = useState(false);
-	const [notice, setNotice] = useState("");
 	const [error, setError] = useState("");
 	const [resubmission, setResubmission] = useState<LifecycleProposal | null>(null);
 	const session = useQuery(authSessionQueryOptions);
@@ -18,7 +18,7 @@ export function useLifecyclePage() {
 	const isPrincipal = session.data?.role === "PRINCIPAL";
 	const directory = useLifecycleStudents();
 	const { proposals, decide } = useLifecycleProposals(Boolean(isPrincipal || isTeacher), () =>
-		setNotice("Pengajuan telah diproses."),
+		notifyActionSuccess("Pengajuan telah diproses."),
 	);
 	function switchMode(next: LifecycleMode) {
 		setMode(next);
@@ -48,7 +48,7 @@ export function useLifecyclePage() {
 		setActionOpen(false);
 		directory.setChosen([]);
 		setResubmission(null);
-		setNotice(message);
+		notifyActionSuccess(message);
 		await queryClient.invalidateQueries({ queryKey: ["students"] });
 		await queryClient.invalidateQueries({ queryKey: ["lifecycle", "proposals"] });
 	}
@@ -56,7 +56,6 @@ export function useLifecyclePage() {
 		mode,
 		directory,
 		isActionOpen,
-		notice,
 		error,
 		isTeacher,
 		isPrincipal,

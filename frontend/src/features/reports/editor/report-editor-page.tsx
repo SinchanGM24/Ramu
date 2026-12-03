@@ -5,6 +5,7 @@ import { FileWarning } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { LoadingState } from "@/components/shared/loading-state";
 import { Button } from "@/components/ui/button";
+import { notifyActionSuccess } from "@/lib/action-notifications";
 import { DevelopmentAreaCard } from "./components/development-area-card";
 import { ReportEditorHeader } from "./components/report-editor-header";
 import { ReportEditorProgressCard } from "./components/report-editor-progress-card";
@@ -60,10 +61,8 @@ export function ReportEditorPage({ id }: { id: string }) {
 	const done = areas.reduce((sum, area) => sum + getAreaProgress(area).assessed, 0);
 	const total = areas.reduce((sum, area) => sum + getAreaProgress(area).total, 0);
 	const handleSubmitted = () => {
-		setSubmissionFeedback({
-			message: "Raport berhasil dikirim untuk ditinjau Kepala Sekolah.",
-			tone: "success",
-		});
+		setSubmissionFeedback(undefined);
+		notifyActionSuccess("Raport berhasil dikirim untuk ditinjau Kepala Sekolah.");
 	};
 	const handleSubmitFailed = (message: string) => {
 		setSubmissionFeedback({ message, tone: "error" });
