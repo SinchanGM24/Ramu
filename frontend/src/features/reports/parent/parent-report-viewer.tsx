@@ -3,9 +3,10 @@
 import type { FormEvent } from "react";
 import { useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
+import { notifyActionError } from "@/lib/action-notifications";
 import { ParentAccessForm } from "./components/parent-access-form";
 import { ParentReportContent } from "./components/parent-report-content";
-import { ParentStoredPdfView } from "./components/parent-stored-pdf-view";
+import { downloadReportPdf } from "./utils/download-report-pdf";
 import type { ParentReport } from "./types";
 
 export function ParentReportViewer({ token }: { token: string }) {
@@ -53,9 +54,17 @@ export function ParentReportViewer({ token }: { token: string }) {
 				onSubmit={submit}
 			/>
 		);
-	return demo ? (
-		<ParentReportContent report={report} error={error} onDownload={() => window.print()} />
-	) : (
-		<ParentStoredPdfView report={report} error={error} path="/parent/report-pdf" />
+	return (
+		<ParentReportContent
+			report={report}
+			error={error}
+			onDownload={() => {
+				if (demo) return window.print();
+				void downloadReportPdf("/parent/report-pdf").catch(() => {
+					setError("PDF raport belum dapat diunduh. Silakan coba lagi.");
+					notifyActionError("PDF raport belum dapat diunduh. Silakan coba lagi.");
+				});
+			}}
+		/>
 	);
 }

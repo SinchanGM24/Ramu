@@ -6,18 +6,37 @@ export type ParentReportItem = {
 };
 
 export type ParentReport = {
+	school?: { name?: string | null };
 	student?: {
 		name?: string;
 		nickname?: string | null;
 		student_number?: string | null;
 		class_name?: string | null;
+		birth_date?: string | null;
+		birth_place?: string | null;
+		gender?: string | null;
+		religion?: string | null;
+		child_order?: number | null;
+		address?: string | null;
 	};
 	semester?: { name?: string; academic_year_name?: string };
 	assessments?: ParentReportItem[];
 	narratives?: { name: string; content: string }[];
-	growth?: { weight_kg?: string | number; height_cm?: string | number } | null;
+	growth?: {
+		weight_kg?: string | number | null;
+		height_cm?: string | number | null;
+		head_circumference_cm?: string | number | null;
+	} | null;
 	attendance?: { sick_days?: number; permission_days?: number; unexcused_days?: number } | null;
 	extracurricular?: { activity_name: string; grade: string }[];
+	guardians?: {
+		name?: string;
+		relationship?: string;
+		phone?: string | null;
+		occupation?: string | null;
+	}[];
+	portfolio?: { original_filename?: string; caption?: string | null }[];
+	teachers?: { name?: string; phone?: string | null }[];
 };
 export type ParentBook = {
 	studentName: string;
