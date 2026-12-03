@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import path from "node:path";
 
 const demoMode = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
@@ -28,6 +29,14 @@ const nextConfig: NextConfig = {
 		];
 	},
 	distDir,
+	outputFileTracingRoot: path.resolve(__dirname, ".."),
+	outputFileTracingIncludes: {
+		"/api/*": [
+			"../node_modules/pdfkit/js/standard-fonts/**/*",
+			"../backend/node_modules/pdfkit/js/standard-fonts/**/*",
+			"./node_modules/pdfkit/js/standard-fonts/**/*",
+		],
+	},
 	basePath,
 	assetPrefix: basePath || undefined,
 	experimental: {
