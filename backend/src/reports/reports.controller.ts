@@ -659,6 +659,18 @@ export class ReportsController implements OnModuleInit {
           [report.student_enrollment_id],
         )
       ).rows;
+      const extracurricular = (
+        await client.query(
+          "SELECT activity_name,grade FROM extracurricular_records WHERE school_id=$1 AND student_id=$2 AND semester_id=$3 ORDER BY activity_name",
+          [actor.schoolId, report.student_id, report.semester_id],
+        )
+      ).rows;
+      const portfolio = (
+        await client.query(
+          "SELECT original_filename,caption FROM portfolio_items WHERE school_id=$1 AND report_id=$2 AND included_in_report=true ORDER BY created_at",
+          [actor.schoolId, id],
+        )
+      ).rows;
       const snapshot = {
         report: { id: report.id, status: report.status },
         school: {
@@ -688,6 +700,8 @@ export class ReportsController implements OnModuleInit {
         growth,
         attendance,
         guardians,
+        extracurricular,
+        portfolio,
       };
       const versionNumber = (
         await client.query<{ next: number }>(

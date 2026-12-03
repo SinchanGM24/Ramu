@@ -342,6 +342,23 @@ describe("ReportsController", () => {
     ).toBe(true);
   });
 
+  it("captures extracurricular and portfolio in the publication snapshot passed to the PDF renderer", async () => {
+    const queries: Array<{ sql: string; values: unknown[] }> = [];
+    const base = publicationPreparationClient(queries);
+    const client = { query: async (sql: string, values: unknown[]) => {
+      if (sql.includes("FROM extracurricular_records WHERE")) { queries.push({ sql, values }); return { rows: [{ activity_name: "Menari", grade: "A" }] }; }
+      if (sql.includes("FROM portfolio_items WHERE")) { queries.push({ sql, values }); return { rows: [{ original_filename: "karya.jpg", caption: "Karya" }] }; }
+      return base.query(sql, values);
+    } };
+    let snapshot: any;
+    const controller = new ReportsController(new AuthService({} as never), { transaction: async (callback: (value: typeof client) => Promise<unknown>) => callback(client) } as never, {} as never, { storePublishedReport: async (input: any) => { snapshot = input.snapshot; throw new Error("test"); } } as never);
+    await expect(controller.publishForActor(schoolAdminRequest.auth, "report-1")).rejects.toThrow();
+    expect(snapshot.extracurricular).toEqual([{ activity_name: "Menari", grade: "A" }]);
+    expect(snapshot.portfolio).toEqual([{ original_filename: "karya.jpg", caption: "Karya" }]);
+    expect(queries.find(({ sql }) => sql.includes("FROM extracurricular_records WHERE"))?.values).toEqual(["school-1", "student-1", "semester-1"]);
+    expect(queries.find(({ sql }) => sql.includes("FROM portfolio_items WHERE"))?.values).toEqual(["school-1", "report-1"]);
+  });
+
   it("deletes an uploaded PDF and releases the lock when finalization fails", async () => {
     const queries: Array<{ sql: string; values: unknown[] }> = [];
     const client = publicationPreparationClient(queries, true);

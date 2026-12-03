@@ -3,7 +3,7 @@ import type { FormalAssessmentItem } from "./types";
 
 export function FormalAssessmentTable({ items }: { items: FormalAssessmentItem[] }) {
 	return (
-		<div className="overflow-x-auto">
+		<div className="overflow-x-auto print:overflow-visible">
 			<table className="min-w-full border-collapse text-left text-xs">
 				<thead>
 					<tr className="bg-slate-200">

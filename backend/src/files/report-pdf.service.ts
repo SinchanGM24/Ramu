@@ -54,6 +54,7 @@ type Snapshot = {
   growth?: {
     weight_kg?: number | string | null;
     height_cm?: number | string | null;
+    head_circumference_cm?: number | string | null;
   } | null;
   attendance?: {
     sick_days?: number;
@@ -91,7 +92,7 @@ export class ReportPdfService {
   }) {
     const suffix = input.storageSuffix ? `-${input.storageSuffix}` : "";
     const key = `schools/${input.schoolId}/reports/${input.reportId}/versions/${input.versionNumber}${suffix}.pdf`;
-    const extracurricular = await this.db.transaction(
+    const extracurricular = input.snapshot.extracurricular ?? await this.db.transaction(
       async (client) =>
         (
           await client.query<{ activity_name: string; grade: string }>(
@@ -101,7 +102,7 @@ export class ReportPdfService {
         ).rows,
       input.schoolId,
     );
-    const portfolio = await this.db.transaction(
+    const portfolio = input.snapshot.portfolio ?? await this.db.transaction(
       async (client) =>
         (
           await client.query<{
@@ -317,7 +318,7 @@ export class ReportPdfService {
         ensureSpace(40);
         document.moveDown(0.7);
         const y = document.y;
-        document.fillColor("#e7f0eb").rect(left, y, contentWidth, 25).fill();
+        document.fillColor("#fffdf8").rect(left, y, contentWidth, 25).fill();
         document
           .fillColor("#173f35")
           .font("Helvetica-Bold")
@@ -502,14 +503,14 @@ export class ReportPdfService {
         document.moveDown(0.7);
         const titleY = document.y;
         document
-          .fillColor("#e7f0eb")
+          .fillColor("#fffdf8")
           .rect(left, titleY, contentWidth, 24)
           .fill();
         document
           .fillColor("#173f35")
           .font("Helvetica-Bold")
           .fontSize(10)
-          .text(`${number}. ${title}`, left + 8, titleY + 7, {
+          .text(`${["I", "II", "III", "IV", "V", "VI"][number - 1] || number}. ${title.toUpperCase()}`, left + 8, titleY + 7, {
             width: contentWidth - 16,
           });
         document.y = titleY + 24;
@@ -566,39 +567,18 @@ export class ReportPdfService {
           }).format(new Date(student.birth_date))
         : "-";
 
-      const headerX = schoolLogo ? 124 : left;
-      const headerWidth = schoolLogo ? contentWidth - 76 : contentWidth;
-      if (schoolLogo) document.image(schoolLogo, left, 48, { fit: [60, 60] });
-      document
-        .font("Helvetica-Bold")
-        .fontSize(10)
-        .fillColor("#173f35")
-        .text(snapshot.school?.name || "", headerX, 48, {
-          width: headerWidth,
-          align: "center",
-        });
-      if (snapshot.school?.address) {
-        document
-          .font("Helvetica")
-          .fontSize(9)
-          .fillColor("#334155")
-          .text(snapshot.school.address, headerX, undefined, {
-            width: headerWidth,
-            align: "center",
-          });
-      }
-      document
-        .moveDown(0.8)
-        .font("Helvetica-Bold")
-        .fontSize(16)
-        .fillColor("#173f35")
-        .text("LAPORAN PERKEMBANGAN ANAK DIDIK", {
-          align: "center",
-        });
-      document.text(
-        `Kelas: ${student.class_name || "-"}  |  Semester: ${snapshot.semester?.name || "-"}  |  Tahun Pelajaran: ${snapshot.semester?.academic_year_name || "-"}`,
-        { align: "center" },
-      );
+      const headerHeight = 110;
+      document.roundedRect(left, 48, contentWidth, headerHeight, 14).fill("#2c704d");
+      if (schoolLogo) document.image(schoolLogo, left + contentWidth - 74, 68, { fit: [52, 52] });
+      const headerWidth = contentWidth - (schoolLogo ? 100 : 40);
+      document.fillColor("#ffffff").font("Helvetica").fontSize(10)
+        .text("Laporan Perkembangan Anak Didik", left + 20, 65, { width: headerWidth });
+      document.font("Helvetica-Bold").fontSize(20)
+        .text(student.name || "-", left + 20, 84, { width: headerWidth, height: 30 });
+      document.font("Helvetica").fontSize(9)
+        .text(`${student.class_name || "-"} · ${snapshot.semester?.name || "-"} · ${snapshot.semester?.academic_year_name || "-"}`, left + 20, 121, { width: headerWidth });
+      if (snapshot.school?.name) document.fontSize(8).text(snapshot.school.name, left + 20, 137, { width: headerWidth });
+      document.y = 158;
 
       heading("Keterangan Anak Didik");
       drawInfoGrid([
@@ -631,6 +611,7 @@ export class ReportPdfService {
       ]);
 
       ensureSpace(80);
+      heading("Keterangan skala penilaian");
       document.moveDown(0.7);
       const legendY = document.y;
       const legendWidth = contentWidth / 4;
@@ -728,6 +709,10 @@ export class ReportPdfService {
             snapshot.growth?.height_cm == null
               ? "-"
               : `${snapshot.growth.height_cm} cm`,
+        },
+        {
+          label: "Lingkar kepala",
+          value: snapshot.growth?.head_circumference_cm == null ? "-" : `${snapshot.growth.head_circumference_cm} cm`,
         },
         {
           label: "Kehadiran",

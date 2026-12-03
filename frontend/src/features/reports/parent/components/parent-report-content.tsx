@@ -34,7 +34,9 @@ export function ParentReportContent({
 						{report.student?.class_name} · {report.semester?.name} ·{" "}
 						{report.semester?.academic_year_name}
 					</p>
+					{report.school?.name ? <p className="mt-2 text-sm">{report.school.name}</p> : null}
 				</section>
+				<ParentStudentInformation report={report} />
 				<section className="rounded-2xl border border-[#e5e7dc] bg-[#fffdf8] p-5 shadow-soft">
 					<h2 className="font-bold text-[#17251b]">Keterangan skala penilaian</h2>
 					<ReportScaleLegend />
@@ -59,6 +61,7 @@ export function ParentReportContent({
 						</div>
 					</section>
 				))}
+				<h2 className="font-bold text-[#17251b]">Data Akhir Semester</h2>
 				<section className="grid gap-4 sm:grid-cols-2">
 					<SummaryBox
 						title="Pertumbuhan"
@@ -71,6 +74,12 @@ export function ParentReportContent({
 								"Tinggi badan",
 								report.growth?.height_cm == null ? "-" : `${report.growth.height_cm} cm`,
 							],
+							[
+								"Lingkar kepala",
+								report.growth?.head_circumference_cm == null
+									? "-"
+									: `${report.growth.head_circumference_cm} cm`,
+							],
 						]}
 					/>
 					<SummaryBox
@@ -82,8 +91,88 @@ export function ParentReportContent({
 						]}
 					/>
 				</section>
+				{report.extracurricular ? (
+					<SummaryBox
+						title="Ekstrakurikuler"
+						rows={
+							report.extracurricular.length
+								? report.extracurricular.map((item) => [item.activity_name, item.grade])
+								: [["Tidak ada kegiatan tercatat.", ""]]
+						}
+					/>
+				) : null}
+				{report.portfolio ? (
+					<SummaryBox
+						title="Portofolio Perkembangan"
+						rows={
+							report.portfolio.length
+								? report.portfolio.map((item) => [
+										item.original_filename || "Foto kegiatan",
+										item.caption || "",
+									])
+								: [["Tidak ada portofolio yang disertakan.", ""]]
+						}
+					/>
+				) : null}
+				{report.teachers ? (
+					<SummaryBox
+						title="Guru yang Bertanggung Jawab"
+						rows={
+							report.teachers.length
+								? report.teachers.map((teacher) => [teacher.name || "-", teacher.phone || ""])
+								: [["Guru", "-"]]
+						}
+					/>
+				) : null}
+				<section className="grid grid-cols-2 gap-4 pt-6 text-center text-sm text-[#17251b]">
+					<div>
+						<p>Guru kelas</p>
+						<p className="mt-16">(________________________)</p>
+					</div>
+					<div>
+						<p>Kepala PAUD</p>
+						<p className="mt-16">(________________________)</p>
+					</div>
+				</section>
 			</article>
 		</main>
+	);
+}
+
+function ParentStudentInformation({ report }: { report: ParentReport }) {
+	const student = report.student;
+	const date = student?.birth_date
+		? new Intl.DateTimeFormat("id-ID", { dateStyle: "long" }).format(new Date(student.birth_date))
+		: "-";
+	const rows = [
+		["Nama anak didik", student?.name || "-"],
+		["Nama panggilan", student?.nickname || "-"],
+		["Nomor induk", student?.student_number || "-"],
+		[
+			"Jenis kelamin",
+			student?.gender === "MALE" ? "Laki-laki" : student?.gender === "FEMALE" ? "Perempuan" : "-",
+		],
+		["Tempat, tanggal lahir", student?.birth_place ? `${student.birth_place}, ${date}` : date],
+		["Agama", student?.religion || "-"],
+		["Anak ke", student?.child_order == null ? "-" : String(student.child_order)],
+		["Alamat", student?.address || "-"],
+		...(report.guardians ?? []).map((guardian) => [
+			`Orang tua/wali (${guardian.relationship || "-"})`,
+			[guardian.name || "-", guardian.occupation, guardian.phone].filter(Boolean).join(", "),
+		]),
+	];
+	return (
+		<section className="rounded-2xl border border-[#e5e7dc] bg-[#fffdf8] p-5 shadow-soft">
+			<h2 className="font-bold text-[#17251b]">Keterangan Anak Didik</h2>
+			<dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+				{rows.map(([label, value], index) => (
+					<div key={`${label}-${index}`}>
+						<dt className="text-[#526156]">{label}</dt>
+						<dd className="mt-1 font-semibold text-[#17251b]">{value}</dd>
+					</div>
+				))}
+			</dl>
+		</section>
 	);
 }
 
