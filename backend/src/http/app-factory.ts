@@ -77,7 +77,7 @@ export async function createHttpApplication() {
       "default-src 'self'; frame-ancestors 'none'; base-uri 'self'",
     );
     const path = request.url.split("?")[0];
-    if (path.startsWith("/api/parent/") || path.startsWith("/api/platform/authenticator") || path === "/api/platform/auth/login" || /^\/api\/reports\/[^/]+\/(book-access|book-share)$/.test(path)) {
+    if (path.startsWith("/api/parent/") || path.startsWith("/api/platform/authenticator") || path === "/api/platform/auth/login" || /^\/api\/reports\/[^/]+\/(book-access(?:\/restore)?|book-share)$/.test(path)) {
       reply.header("Cache-Control", "private, no-store");
       reply.header("Pragma", "no-cache");
     }

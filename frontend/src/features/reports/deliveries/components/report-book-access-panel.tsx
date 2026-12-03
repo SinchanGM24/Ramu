@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ConfirmationDialog } from "@/components/shared/confirmation-dialog";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { api } from "@/lib/api";
 import { AddDeliveryGuardian } from "./add-delivery-guardian";
 import type { Recipient } from "../types";
 
-type BookStatus = { studentNumber: string | null; hasToken: boolean };
+type BookStatus = { studentNumber: string | null; hasToken: boolean; token: string | null };
 
 export function ReportBookAccessPanel({ reportId }: { reportId: string }) {
 	const queryClient = useQueryClient();
@@ -20,7 +20,12 @@ export function ReportBookAccessPanel({ reportId }: { reportId: string }) {
 	const status = useQuery({
 		queryKey: ["book-access", reportId],
 		queryFn: () => api<BookStatus>(`/reports/${reportId}/book-access`),
+		staleTime: 0,
+		gcTime: 0,
 	});
+	useEffect(() => {
+		setToken(status.data?.token ?? "");
+	}, [status.data?.token, reportId]);
 	const recipients = useQuery({
 		queryKey: ["reports", reportId, "delivery-recipients"],
 		queryFn: () => api<Recipient[]>(`/reports/${reportId}/delivery-recipients`),
@@ -30,13 +35,31 @@ export function ReportBookAccessPanel({ reportId }: { reportId: string }) {
 			api<{ token: string }>(`/reports/${reportId}/book-access`, { method: "POST" }),
 		onSuccess: (data) => {
 			setToken(data.token);
-			setNotice(
-				"Token berhasil dibuat. Salin atau bagikan kepada wali sebelum meninggalkan halaman ini.",
-			);
+			queryClient.setQueryData<BookStatus>(["book-access", reportId], (current) => ({
+				studentNumber: current?.studentNumber ?? null,
+				hasToken: true,
+				token: data.token,
+			}));
+			setNotice("Token berhasil dibuat dan dapat dilihat kembali di halaman ini.");
 			void queryClient.invalidateQueries({ queryKey: ["book-access", reportId] });
 		},
 		onError: (error) =>
 			setNotice(error instanceof Error ? error.message : "Token belum dapat dibuat."),
+	});
+	const restore = useMutation({
+		mutationFn: () =>
+			api<{ token: string }>(`/reports/${reportId}/book-access/restore`, {
+				method: "POST",
+				body: JSON.stringify({ token: token.trim() }),
+			}),
+		onSuccess: (data) => {
+			queryClient.setQueryData<BookStatus>(["book-access", reportId], (current) => ({
+				studentNumber: current?.studentNumber ?? null,
+				hasToken: true,
+				token: data.token,
+			}));
+			setNotice("Token aktif tersimpan dan dapat dilihat kembali. Akses wali tetap berlaku.");
+		},
 	});
 	async function share() {
 		const popup = window.open("", "_blank");
@@ -89,10 +112,36 @@ export function ReportBookAccessPanel({ reportId }: { reportId: string }) {
 							className="mt-1 w-full rounded-xl border border-[#dfe3d9] bg-white p-3 font-normal"
 							value={token}
 							onChange={(event) => setToken(event.target.value)}
+							readOnly={Boolean(status.data?.token)}
 							autoComplete="off"
 							placeholder="Tempel token aktif jika sudah dibuat sebelumnya"
 						/>
 					</label>
+					{status.data?.hasToken && !status.data.token ? (
+						<div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+							<p>
+								Token lama tidak dapat ditampilkan karena sebelumnya hanya disimpan sebagai kode
+								verifikasi. Jika masih memiliki token aktif, tempel di atas lalu simpan agar dapat
+								dilihat kembali tanpa mengganti akses wali.
+							</p>
+							<Button
+								type="button"
+								variant="secondary"
+								className="mt-3"
+								disabled={!token.trim() || restore.isPending}
+								onClick={() => restore.mutate()}
+							>
+								{restore.isPending ? "Menyimpan…" : "Simpan token aktif"}
+							</Button>
+							{restore.error ? (
+								<p role="alert" className="mt-2 text-red-700">
+									{restore.error instanceof Error
+										? restore.error.message
+										: "Token belum dapat disimpan."}
+								</p>
+							) : null}
+						</div>
+					) : null}
 					<Button
 						type="button"
 						variant="secondary"
@@ -109,8 +158,8 @@ export function ReportBookAccessPanel({ reportId }: { reportId: string }) {
 						Salin token
 					</Button>
 					<p className="text-xs text-[#637065]">
-						Token ditampilkan sekali saat dibuat. Simpan dengan aman; membuat ulang token akan
-						menonaktifkan akses dan sesi wali sebelumnya.
+						Token aktif dapat dilihat oleh admin sekolah atau guru yang ditugaskan. Membuat ulang
+						token akan menonaktifkan akses dan sesi wali sebelumnya.
 					</p>
 					<label className="block text-sm font-semibold">
 						Penerima
