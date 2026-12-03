@@ -39,7 +39,7 @@ export class ReportExtracurricularController {
       await assertReportAccess(client, actor, id);
       return (
         await client.query(
-          `SELECT e.id,e.activity_name,e.grade FROM extracurricular_records e JOIN reports r ON r.student_id=e.student_id AND r.semester_id=e.semester_id WHERE r.id=$1 AND r.school_id=$2 ORDER BY e.activity_name`,
+          `SELECT e.id,e.activity_name,e.grade FROM extracurricular_records e JOIN reports r ON r.student_id=e.student_id AND r.semester_id=e.semester_id AND e.school_id=r.school_id WHERE r.id=$1 AND r.school_id=$2 ORDER BY e.activity_name`,
           [id, actor.schoolId],
         )
       ).rows;
@@ -57,13 +57,13 @@ export class ReportExtracurricularController {
     return this.db.transaction(async (client) => {
       const report = (
         await client.query<{ student_id: string; semester_id: string }>(
-          "SELECT student_id,semester_id FROM reports WHERE id=$1 AND school_id=$2 AND status<>'PUBLISHED'",
+          "SELECT student_id,semester_id FROM reports WHERE id=$1 AND school_id=$2 AND status IN ('DRAFT','REVISION_REQUIRED') FOR UPDATE",
           [id, actor.schoolId],
         )
       ).rows[0];
       if (!report)
         throw new ConflictException(
-          "Raport tidak ditemukan atau sudah diterbitkan",
+          "Raport tidak ditemukan atau tidak dapat diubah.",
         );
       await assertReportAccess(client, actor, id);
       const saved = (
@@ -100,10 +100,16 @@ export class ReportExtracurricularController {
   ) {
     const actor = this.auth.require(request, ["SCHOOL_ADMIN", "TEACHER"]);
     return this.db.transaction(async (client) => {
+      const report = await client.query(
+        "SELECT id FROM reports WHERE id=$1 AND school_id=$2 AND status IN ('DRAFT','REVISION_REQUIRED') FOR UPDATE",
+        [id, actor.schoolId],
+      );
+      if (!report.rows[0])
+        throw new ConflictException("Raport tidak ditemukan atau tidak dapat diubah.");
       await assertReportAccess(client, actor, id);
       const deleted = (
         await client.query(
-          `DELETE FROM extracurricular_records e USING reports r WHERE e.id=$1 AND r.id=$2 AND r.school_id=$3 AND r.status<>'PUBLISHED' AND e.student_id=r.student_id AND e.semester_id=r.semester_id RETURNING e.id`,
+          `DELETE FROM extracurricular_records e USING reports r WHERE e.id=$1 AND r.id=$2 AND r.school_id=$3 AND e.school_id=$3 AND r.status IN ('DRAFT','REVISION_REQUIRED') AND e.student_id=r.student_id AND e.semester_id=r.semester_id RETURNING e.id`,
           [recordId, id, actor.schoolId],
         )
       ).rows[0];

@@ -68,7 +68,7 @@ export function ReviewSemesterInformation({ attendance, extracurricular, growth 
 							))}
 						</ul>
 					) : (
-						<p className="mt-2 text-sm text-[#78877b]">Belum diisi</p>
+						<p className="mt-2 text-sm text-[#78877b]">Tidak ada kegiatan tercatat.</p>
 					)}
 				</div>
 				<div className="border-t border-[#e7eee6] p-4 sm:p-5">

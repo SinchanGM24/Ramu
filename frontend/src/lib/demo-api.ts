@@ -346,6 +346,8 @@ const workspace = {
 	attendance: { sick_days: 1, permission_days: 0, unexcused_days: 0 },
 };
 
+let demoActivities = [{ id: "extra-1", activity_name: "Menari", grade: "A" }];
+
 const preview = {
 	report: {
 		student_name: "Alya Putri",
@@ -355,7 +357,9 @@ const preview = {
 	areas: workspace.areas.map(({ id, name, narrative }) => ({ id, name, narrative })),
 	growth: workspace.growth,
 	attendance: workspace.attendance,
-	extracurricular: [{ activity_name: "Menari", grade: "A" }],
+	get extracurricular() {
+		return demoActivities;
+	},
 	assessments: workspace.areas.flatMap((area) =>
 		area.subAreas.flatMap((subArea) =>
 			subArea.indicators.map((indicator) => ({
@@ -683,7 +687,7 @@ export function demoResponse(path: string, options: RequestInit): unknown {
 			}),
 			growth: workspace.growth,
 			attendance: workspace.attendance,
-			extracurricular: [{ activity_name: "Menari", grade: "A" }],
+			extracurricular: demoActivities,
 		};
 	}
 	if (pathname === `/reports/${reportId}/published-version`) return publishedVersion;
@@ -709,7 +713,24 @@ export function demoResponse(path: string, options: RequestInit): unknown {
 		];
 	}
 	if (pathname === `/reports/${reportId}/extracurricular`) {
-		return [{ id: "extra-1", activity_name: "Menari", grade: "A" }];
+		if (method === "POST") {
+			const input = JSON.parse(String(options.body)) as { activityName: string; grade: string };
+			const current = demoActivities.find((item) => item.activity_name === input.activityName);
+			const saved = {
+				id: current?.id ?? `extra-${Date.now()}`,
+				activity_name: input.activityName,
+				grade: input.grade,
+			};
+			demoActivities = [...demoActivities.filter((item) => item.id !== saved.id), saved];
+			return saved;
+		}
+		return demoActivities;
+	}
+	if (pathname.startsWith(`/reports/${reportId}/extracurricular/`) && method === "DELETE") {
+		const id = pathname.split("/").at(-1);
+		const deleted = demoActivities.find((item) => item.id === id);
+		demoActivities = demoActivities.filter((item) => item.id !== id);
+		return deleted;
 	}
 	if (pathname === `/reports/${reportId}/delivery-recipients`) {
 		return [

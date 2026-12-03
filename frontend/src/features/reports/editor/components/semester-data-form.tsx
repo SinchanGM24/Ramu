@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { ExtracurricularSection } from "./extracurricular-section";
 import type { ReportWorkspace } from "../types";
 
 type SemesterDataFormProps = {
@@ -169,6 +170,7 @@ export function SemesterDataForm({
 					<p className="text-sm text-emerald-700">Data akhir semester tersimpan.</p>
 				) : null}
 			</form>
+			<ExtracurricularSection reportId={reportId} editable={editable} />
 		</Card>
 	);
 }
