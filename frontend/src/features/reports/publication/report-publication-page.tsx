@@ -39,14 +39,6 @@ export function ReportPublicationPage() {
 					{publication.notice}
 				</p>
 			) : null}
-			{publication.error ? (
-				<p
-					role="alert"
-					className="mb-5 rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
-				>
-					{publication.error}
-				</p>
-			) : null}
 			<div className="mb-6 flex flex-col gap-4 rounded-2xl border border-[#e7e7dc] bg-[linear-gradient(112deg,#f4f7ed_0%,#fffdf8_60%,#eef5ec_100%)] p-5 shadow-soft sm:flex-row sm:items-end sm:justify-between">
 				<div>
 					<p className="text-xs font-bold uppercase tracking-[0.12em] text-brand-700">

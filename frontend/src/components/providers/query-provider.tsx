@@ -1,6 +1,7 @@
 "use client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
+import { ActionErrorNotifications } from "@/components/shared/action-error-notifications";
 export function QueryProvider({ children }: { children: React.ReactNode }) {
 	const [client] = useState(
 		() =>
@@ -14,5 +15,10 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
 				},
 			}),
 	);
-	return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+	return (
+		<QueryClientProvider client={client}>
+			{children}
+			<ActionErrorNotifications />
+		</QueryClientProvider>
+	);
 }
