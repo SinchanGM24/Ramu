@@ -45,6 +45,7 @@ describe.skipIf(process.env.DATABASE_TENANT_INTEGRATION_TEST !== "1")("report bo
       const parent = new ParentController(db as never, { readPublishedReport: async (key: string) => key === "test/report.pdf" ? Buffer.from("pdf-uji") : null } as never, new RequestRateLimiter());
       const staffRequest = { auth: { role: "SCHOOL_ADMIN", schoolId: school, userId: user } } as never;
       const issued = await access.createBookAccess(staffRequest, report);
+      expect(await access.bookAccess(staffRequest, report)).toMatchObject({ hasToken: true, token: issued.token });
       const shared = await delivery.shareBook(staffRequest, report, { guardianContactId: guardian, token: issued.token });
       const message = decodeURIComponent(shared.whatsAppUrl);
       expect(message).toContain("/raport");
@@ -59,6 +60,13 @@ describe.skipIf(process.env.DATABASE_TENANT_INTEGRATION_TEST !== "1")("report bo
       expect(await parent.bookVersion(parentRequest, version)).toMatchObject({ report: { student: { name: "Murid Uji" } } });
       const pdfReply = { header: () => pdfReply, send: (value: Buffer) => value };
       expect(await parent.bookVersionPdf(parentRequest, version, pdfReply as never)).toEqual(Buffer.from("pdf-uji"));
+
+      // A pre-migration hash-only token can be saved again without rotating it.
+      await client.query("UPDATE student_report_books SET token_ciphertext=NULL WHERE school_id=$1 AND student_id=$2", [school, student]);
+      expect(await access.bookAccess(staffRequest, report)).toMatchObject({ hasToken: true, token: null });
+      await access.restoreBookToken(staffRequest, report, { token: issued.token });
+      expect(await access.bookAccess(staffRequest, report)).toMatchObject({ token: issued.token });
+      expect(await parent.book(parentRequest)).toMatchObject({ studentName: "Murid Uji" });
 
       const replacement = await access.createBookAccess(staffRequest, report);
       expect(replacement.token).not.toBe(issued.token);
