@@ -1,0 +1,53 @@
+/** Shared, self-contained report document used by the guardian view and PDF renderer. */
+export type ReportDocumentData = {
+  school?: { name?: string | null };
+  student?: { name?: string | null; nickname?: string | null; student_number?: string | null; class_name?: string | null; birth_date?: string | null; birth_place?: string | null; gender?: string | null; religion?: string | null; child_order?: number | null; address?: string | null };
+  semester?: { name?: string | null; academic_year_name?: string | null };
+  assessments?: { area_name?: string; sub_area_name?: string; description?: string; code?: string | null }[];
+  narratives?: { name?: string; content?: string | null }[];
+  guardians?: { name?: string | null; relationship?: string | null; phone?: string | null; occupation?: string | null }[];
+  growth?: { weight_kg?: number | string | null; height_cm?: number | string | null; head_circumference_cm?: number | string | null } | null;
+  attendance?: { sick_days?: number | null; permission_days?: number | null; unexcused_days?: number | null } | null;
+  extracurricular?: { activity_name?: string; grade?: string }[];
+  portfolio?: { original_filename?: string; caption?: string | null }[];
+  teachers?: { name?: string; phone?: string | null }[];
+};
+
+export const REPORT_DOCUMENT_CSS = `
+.report-document{box-sizing:border-box;max-width:1024px;margin:auto;padding:24px;font-family:Arial,sans-serif;color:#17251b;font-size:14px;line-height:1.45}
+.report-document *{box-sizing:border-box}.report-document h1,.report-document h2,.report-document p,.report-document dl,.report-document dd{margin:0}
+.report-document section{margin-bottom:20px}.report-document .hero{background:#2c704d;color:white;border-radius:28px;padding:32px}.report-document .hero h1{font-size:24px;margin:8px 0}.report-document .hero p+p{margin-top:8px}
+.report-document .hero-logo{float:right;max-width:64px;max-height:64px;object-fit:contain;margin-left:16px}.report-document .card{background:#fffdf8;border:1px solid #e5e7dc;border-radius:16px;padding:20px}.report-document h2{font-size:15px;font-weight:700}.report-document .identity{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}.report-document dt{color:#526156}.report-document dd{font-weight:600;margin-top:4px;overflow-wrap:anywhere}
+.report-document .legend{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;border:1px solid #94a3b8;margin-top:16px;padding:12px;font-size:12px}.report-document .area-title{text-transform:uppercase}
+.report-document table{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:16px;font-size:12px}.report-document th,.report-document td{border:1px solid #94a3b8;padding:8px;vertical-align:top;overflow-wrap:anywhere}.report-document thead{background:#e2e8f0}.report-document th{text-align:center}.report-document th.aspect{text-align:left}.report-document .number{width:36px;text-align:center}.report-document .scale{width:44px;text-align:center}.report-document small{display:block;color:#64748b}.report-document .narrative{background:#f4f6f0;border-radius:12px;margin-top:16px;padding:16px;white-space:pre-wrap}.report-document .narrative p{margin-top:8px}
+.report-document .semester-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:12px 0 20px}.report-document .semester-grid section{margin:0}.report-document .summary-row{display:flex;justify-content:space-between;gap:16px;margin-top:8px;color:#526156}.report-document .summary-row b{text-align:right;overflow-wrap:anywhere}.report-document .signatures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;text-align:center;padding-top:24px}.report-document .signatures div{min-width:0}.report-document .sign-line{width:80%;height:1px;border-bottom:1px solid #17251b;margin:64px auto 0}
+@media(max-width:640px){.report-document{padding:16px}.report-document .hero{padding:24px}.report-document .identity,.report-document .semester-grid{grid-template-columns:1fr}.report-document .legend{grid-template-columns:repeat(2,minmax(0,1fr))}.report-document th,.report-document td{padding:4px;font-size:11px}.report-document .number{width:25px}.report-document .scale{width:34px}}
+@media print{@page{size:A4;margin:14mm}.report-document{max-width:none;padding:0;font-size:11px}.report-document .hero{background:white;color:#000;border:1px solid #777;border-radius:0;padding:20px}.report-document .card{box-shadow:none;break-inside:auto}.report-document .legend,.report-document tr,.report-document .signatures,.report-document .summary-card{break-inside:avoid}.report-document thead{display:table-header-group}.report-document .identity,.report-document .semester-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.report-document .legend{grid-template-columns:repeat(4,minmax(0,1fr))}.report-document th,.report-document td{font-size:10px}.report-document .narrative{break-inside:avoid}}
+`;
+
+function escape(value: unknown): string {
+  return String(value ?? "-").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]!);
+}
+const val = (value: unknown) => value === null || value === undefined || value === "" ? "-" : String(value);
+const scales = [["BB", "Belum Berkembang"], ["MB", "Mulai Berkembang"], ["BSH", "Berkembang Sesuai Harapan"], ["BSB", "Berkembang Sangat Baik"]];
+function summary(title: string, rows: [string, string][]) {
+  return `<section class="card summary-card"><h2>${escape(title)}</h2>${rows.map(([name, value]) => `<p class="summary-row"><span>${escape(name)}</span><b>${escape(value)}</b></p>`).join("")}</section>`;
+}
+
+export function renderReportDocument(report: ReportDocumentData, logoSrc?: string): string {
+  const student = report.student ?? {};
+  let birthDate = "-";
+  if (student.birth_date && !Number.isNaN(new Date(student.birth_date).getTime())) birthDate = new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeZone: "UTC" }).format(new Date(student.birth_date));
+  const identity: [string, string][] = [["Nama anak didik", val(student.name)], ["Nama panggilan", val(student.nickname)], ["Nomor induk", val(student.student_number)], ["Jenis kelamin", student.gender === "MALE" ? "Laki-laki" : student.gender === "FEMALE" ? "Perempuan" : "-"], ["Tempat, tanggal lahir", student.birth_place ? `${student.birth_place}, ${birthDate}` : birthDate], ["Agama", val(student.religion)], ["Anak ke", val(student.child_order)], ["Alamat", val(student.address)], ...(report.guardians ?? []).map((g): [string, string] => [`Orang tua/wali (${val(g.relationship)})`, [val(g.name), g.occupation, g.phone].filter(Boolean).join(", ")])];
+  const groups = new Map<string, NonNullable<ReportDocumentData["assessments"]>>();
+  for (const item of report.assessments ?? []) { const name = item.area_name || "Perkembangan Anak Didik"; groups.set(name, [...(groups.get(name) ?? []), item]); }
+  const narratives = new Map((report.narratives ?? []).map(item => [item.name, item.content]));
+  const areas = [...groups].map(([name, items], index) => `<section class="card"><h2 class="area-title">${["I", "II", "III", "IV", "V", "VI"][index] ?? index + 1}. ${escape(name)}</h2><table><thead><tr><th class="number">No</th><th class="aspect">Aspek perkembangan</th>${scales.map(([code]) => `<th class="scale">${code}</th>`).join("")}</tr></thead><tbody>${items.map((item, i) => `<tr><td class="number">${i + 1}</td><td><small>${escape(item.sub_area_name || "Indikator")}</small>${escape(item.description || "-")}</td>${scales.map(([code]) => `<td class="scale">${item.code === code ? "✓" : ""}</td>`).join("")}</tr>`).join("")}</tbody></table><div class="narrative"><b>Narasi perkembangan</b><p>${escape(narratives.get(name) || "-")}</p></div></section>`).join("");
+  const measure = (value: number | string | null | undefined, unit: string) => value == null ? "-" : `${value} ${unit}`;
+  const growth = summary("Pertumbuhan", [["Berat badan", measure(report.growth?.weight_kg, "kg")], ["Tinggi badan", measure(report.growth?.height_cm, "cm")], ["Lingkar kepala", measure(report.growth?.head_circumference_cm, "cm")]]);
+  const attendance = summary("Kehadiran", [["Sakit", `${val(report.attendance?.sick_days)} hari`], ["Izin", `${val(report.attendance?.permission_days)} hari`], ["Tanpa keterangan", `${val(report.attendance?.unexcused_days)} hari`]]);
+  const extra = report.extracurricular ? summary("Ekstrakurikuler", report.extracurricular.length ? report.extracurricular.map(item => [val(item.activity_name), val(item.grade)]) : [["Tidak ada kegiatan tercatat.", ""]]) : "";
+  const portfolio = report.portfolio ? summary("Portofolio Perkembangan", report.portfolio.length ? report.portfolio.map(item => [item.original_filename || "Foto kegiatan", item.caption || ""]) : [["Tidak ada portofolio yang disertakan.", ""]]) : "";
+  const teachers = report.teachers ? summary("Guru yang Bertanggung Jawab", report.teachers.length ? report.teachers.map(item => [item.name || "-", item.phone || ""]) : [["Guru", "-"]]) : "";
+  return `<article class="report-document"><section class="hero">${logoSrc ? `<img class="hero-logo" src="${escape(logoSrc)}" alt="Logo sekolah">` : ""}<p>Laporan Perkembangan Anak Didik</p><h1>${escape(val(student.name))}</h1><p>${escape(val(student.class_name))} · ${escape(val(report.semester?.name))} · ${escape(val(report.semester?.academic_year_name))}</p>${report.school?.name ? `<p>${escape(report.school.name)}</p>` : ""}</section><section class="card"><h2>Keterangan Anak Didik</h2><dl class="identity">${identity.map(([name, value]) => `<div><dt>${escape(name)}</dt><dd>${escape(value)}</dd></div>`).join("")}</dl></section><section class="card"><h2>Keterangan skala penilaian</h2><div class="legend">${scales.map(([code, label]) => `<span><b>${code}</b> — ${label}</span>`).join("")}</div></section>${areas}<h2>Data Akhir Semester</h2><div class="semester-grid">${growth}${attendance}</div>${extra}${portfolio}${teachers}<section class="signatures"><div><p>Guru kelas</p><p class="sign-line" aria-label="Tanda tangan guru kelas"></p></div><div><p>Kepala PAUD</p><p class="sign-line" aria-label="Tanda tangan kepala PAUD"></p></div></section></article>`;
+}

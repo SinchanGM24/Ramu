@@ -4,6 +4,24 @@ import { ParentController } from "../src/parent/parent.controller";
 import { RequestRateLimiter } from "../src/common/request-rate-limiter";
 
 describe("ParentController", () => {
+  it("loads a school logo only from the authenticated book version", async () => {
+    const queries: unknown[][] = [];
+    const pdf = { readStoredImage: async (key: string) => { expect(key).toBe("schools/a/logo.png"); return Buffer.from("logo"); } };
+    const controller = new ParentController({ query: async (_sql: string, values: unknown[]) => { queries.push(values); return { rows: [{ version: { snapshot: { school: { logo_storage_key: "schools/a/logo.png" } } } }] }; } } as never, pdf as never);
+    const reply = { header: () => reply, send: (body: Buffer) => body };
+    await expect(controller.bookVersionLogo({ cookies: { ramu_book_session: "session" } } as never, "00000000-0000-4000-8000-000000000001", reply as never)).resolves.toEqual(Buffer.from("logo"));
+    expect(queries[0][1]).toBe("00000000-0000-4000-8000-000000000001");
+    await expect(controller.bookVersionLogo({ cookies: {} } as never, "00000000-0000-4000-8000-000000000001", reply as never)).rejects.toBeInstanceOf(UnauthorizedException);
+    const denied = new ParentController({ query: async () => ({ rows: [{ version: null }] }) } as never, pdf as never);
+    await expect(denied.bookVersionLogo({ cookies: { ramu_book_session: "session" } } as never, "00000000-0000-4000-8000-000000000001", reply as never)).rejects.toThrow("Logo sekolah tidak tersedia.");
+  });
+  it("requires a valid legacy parent session before loading the logo", async () => {
+    const pdf = { readStoredImage: async (key: string) => { expect(key).toBe("schools/a/logo.jpg"); return Buffer.from("logo"); } };
+    const controller = new ParentController({ query: async () => ({ rows: [{ report: { school: { logo_storage_key: "schools/a/logo.jpg" } } }] }) } as never, pdf as never);
+    const reply = { header: () => reply, send: (body: Buffer) => body };
+    await expect(controller.reportLogo({ cookies: { ramu_parent_session: "session" } } as never, reply as never)).resolves.toEqual(Buffer.from("logo"));
+    await expect(controller.reportLogo({ cookies: {} } as never, reply as never)).rejects.toBeInstanceOf(UnauthorizedException);
+  });
   it("rate limits repeated failed book verification before querying again", async () => {
     let queries = 0;
     const controller = new ParentController(

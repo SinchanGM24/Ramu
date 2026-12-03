@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, API_URL } from "@/lib/api";
 import { notifyActionError } from "@/lib/action-notifications";
 import { Button } from "@/components/ui/button";
 import { ParentBookAccessForm } from "./components/parent-book-access-form";
@@ -97,7 +97,16 @@ export function ParentBookPage() {
 						Kembali ke buku raport
 					</Button>
 				</div>
-				<ParentReportContent report={report} error={error} onDownload={() => void download()} />
+				<ParentReportContent
+					report={report}
+					error={error}
+					onDownload={() => void download()}
+					logoUrl={
+						report.school?.logo_storage_key
+							? `${API_URL}/api/parent/book/versions/${selectedId}/logo`
+							: undefined
+					}
+				/>
 			</>
 		);
 	return (

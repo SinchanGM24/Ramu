@@ -87,6 +87,19 @@ export class ParentController {
     return reply.send(await this.pdf.readPublishedReport(key));
   }
 
+  @Get("book/versions/:id/logo")
+  async bookVersionLogo(@Req() request: FastifyRequest, @Param("id") id: string, @Res() reply: FastifyReply) {
+    const raw = request.cookies?.[bookSessionCookieName];
+    if (!raw) throw new UnauthorizedException("Sesi buku raport tidak berlaku.");
+    const result = await this.db.query<{ version: { snapshot?: { school?: { logo_storage_key?: string | null } } } | null }>(
+      "SELECT public.get_student_book_version($1,$2) AS version", [hash(raw), z.string().guid().parse(id)],
+    );
+    const key = result.rows[0]?.version?.snapshot?.school?.logo_storage_key;
+    if (!key) throw new NotFoundException("Logo sekolah tidak tersedia.");
+    reply.header("Content-Type", key.endsWith(".png") ? "image/png" : "image/jpeg");
+    return reply.send(await this.pdf.readStoredImage(key));
+  }
+
   @Post("verify")
   async verify(
     @Body() body: unknown,
@@ -172,5 +185,16 @@ export class ParentController {
     reply.header("Content-Type", "application/pdf");
     reply.header("Content-Disposition", "attachment; filename=raport-anak.pdf");
     return reply.send(pdf);
+  }
+
+  @Get("report-logo")
+  async reportLogo(@Req() request: FastifyRequest, @Res() reply: FastifyReply) {
+    const raw = request.cookies?.[sessionCookieName];
+    if (!raw) throw new UnauthorizedException("Sesi akses wali tidak valid atau telah berakhir");
+    const result = await this.db.query<{ report: { school?: { logo_storage_key?: string | null } } | null }>("SELECT get_parent_report($1) AS report", [raw]);
+    const key = result.rows[0]?.report?.school?.logo_storage_key;
+    if (!key) throw new NotFoundException("Logo sekolah tidak tersedia.");
+    reply.header("Content-Type", key.endsWith(".png") ? "image/png" : "image/jpeg");
+    return reply.send(await this.pdf.readStoredImage(key));
   }
 }
