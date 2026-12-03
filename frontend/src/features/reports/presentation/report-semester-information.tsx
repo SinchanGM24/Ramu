@@ -40,7 +40,7 @@ export function ReportSemesterInformation({
 							))}
 						</ul>
 					) : (
-						<p>Belum diisi</p>
+						<p>Tidak ada kegiatan tercatat.</p>
 					)}
 				</div>
 				<div>
