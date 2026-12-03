@@ -353,6 +353,9 @@ const preview = {
 		semester_name: "Semester I",
 	},
 	areas: workspace.areas.map(({ id, name, narrative }) => ({ id, name, narrative })),
+	growth: workspace.growth,
+	attendance: workspace.attendance,
+	extracurricular: [{ activity_name: "Menari", grade: "A" }],
 	assessments: workspace.areas.flatMap((area) =>
 		area.subAreas.flatMap((subArea) =>
 			subArea.indicators.map((indicator) => ({
@@ -665,6 +668,24 @@ export function demoResponse(path: string, options: RequestInit): unknown {
 
 	if (pathname === `/reports/${reportId}/workspace`) return workspace;
 	if (pathname === `/reports/${reportId}/editor`) return preview;
+	if (pathname === `/reports/${reportId}/review-summary`) {
+		return {
+			areas: workspace.areas.map((area) => {
+				const assessments = preview.assessments.filter((item) => item.area_id === area.id);
+				return {
+					name: area.name,
+					bb: assessments.filter((item) => item.scale_code === "BB").length,
+					mb: assessments.filter((item) => item.scale_code === "MB").length,
+					bsh: assessments.filter((item) => item.scale_code === "BSH").length,
+					bsb: assessments.filter((item) => item.scale_code === "BSB").length,
+					unfilled: assessments.filter((item) => !item.scale_code).length,
+				};
+			}),
+			growth: workspace.growth,
+			attendance: workspace.attendance,
+			extracurricular: [{ activity_name: "Menari", grade: "A" }],
+		};
+	}
 	if (pathname === `/reports/${reportId}/published-version`) return publishedVersion;
 	if (pathname === `/reports/${reportId}/completeness`) {
 		return {

@@ -12,3 +12,14 @@ export type Completeness = {
 	missingNarratives: string[];
 	missingSemesterData: boolean;
 };
+
+export type ReviewSummary = {
+	areas: { name: string; bb: number; mb: number; bsh: number; bsb: number; unfilled: number }[];
+	growth: {
+		weight_kg: string | number | null;
+		height_cm: string | number | null;
+		head_circumference_cm: string | number | null;
+	} | null;
+	attendance: { sick_days: number; permission_days: number; unexcused_days: number } | null;
+	extracurricular: { activity_name: string; grade: string }[];
+};

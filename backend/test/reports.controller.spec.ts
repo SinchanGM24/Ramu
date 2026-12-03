@@ -74,6 +74,49 @@ function publicationPreparationClient(
 }
 
 describe("ReportsController", () => {
+  it("loads preview extracurricular data only for the authorized report and school", async () => {
+    const queries: Array<{ sql: string; values?: unknown[] }> = [];
+    const client = { query: async (sql: string, values?: unknown[]) => {
+      queries.push({ sql, values });
+      if (sql.includes("FROM reports r JOIN schools school")) return { rows: [{ student_id: "student-1", semester_id: "semester-1" }] };
+      if (sql.includes("FROM extracurricular_records")) return { rows: [{ activity_name: "Menari", grade: "A" }] };
+      return { rows: [] };
+    } };
+    const db = { transaction: async (callback: (input: typeof client) => Promise<unknown>, schoolId: string) => {
+      expect(schoolId).toBe("school-1");
+      return callback(client);
+    } };
+    const controller = new ReportsController(new AuthService({} as never), db as never, {} as never, {} as never);
+    await expect(controller.editor(request, "report-1")).resolves.toMatchObject({ extracurricular: [{ activity_name: "Menari", grade: "A" }] });
+    const query = queries.find((item) => item.sql.includes("FROM extracurricular_records"));
+    expect(query?.sql).toContain("school_id=$1 AND student_id=$2 AND semester_id=$3");
+    expect(query?.values).toEqual(["school-1", "student-1", "semester-1"]);
+  });
+
+  it("limits review summaries to reviewers and the current school's reports", async () => {
+    const queries: Array<{ sql: string; values?: unknown[] }> = [];
+    const client = { query: async (sql: string, values?: unknown[]) => {
+      queries.push({ sql, values });
+      return { rows: sql.startsWith("SELECT student_id") ? [{ student_id: "student-1", semester_id: "semester-1" }] : [] };
+    } };
+    const db = { transaction: async (callback: (input: typeof client) => Promise<unknown>, schoolId: string) => {
+      expect(schoolId).toBe("school-1");
+      return callback(client);
+    } };
+    const controller = new ReportsController(new AuthService({} as never), db as never, {} as never, {} as never);
+    await expect(controller.reviewSummary(request, "report-1")).resolves.toEqual({ areas: [], growth: null, attendance: null, extracurricular: [] });
+    expect(queries[0].values).toEqual(["report-1", "school-1"]);
+    expect(queries[0].sql).toContain("school_id=$2 AND status IN ('SUBMITTED','IN_REVIEW')");
+    for (const query of queries.slice(1)) {
+      expect(query.sql).toContain("school_id=$1");
+      expect(query.values?.slice(0, 3)).toEqual(["school-1", "student-1", "semester-1"]);
+    }
+    const teacher = { auth: { ...(request as any).auth, role: "TEACHER" } } as never;
+    await expect(controller.reviewSummary(teacher, "report-1")).rejects.toThrow();
+    const missing = new ReportsController(new AuthService({} as never), { transaction: async (callback: any) => callback({ query: async () => ({ rows: [] }) }) } as never, {} as never, {} as never);
+    await expect(missing.reviewSummary(request, "other-school-report")).rejects.toThrow("Raport untuk ditinjau tidak ditemukan.");
+  });
+
   it("scopes the review queue to the current school and review stages", async () => {
     const queries: Array<{ sql: string; values?: unknown[] }> = [];
     const client = {
