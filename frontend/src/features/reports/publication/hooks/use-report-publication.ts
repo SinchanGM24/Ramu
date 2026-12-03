@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { api } from "@/lib/api";
+import { notifyActionError } from "@/lib/action-notifications";
 import { authSessionQueryOptions } from "@/features/auth/session";
 import type { DeliveryFilter, PublicationPage, Semester } from "../types";
 
@@ -44,6 +45,7 @@ export function useReportPublication() {
 	});
 	const publish = useMutation({
 		mutationFn: (reportId: string) => api(`/reports/${reportId}/publish`, { method: "POST" }),
+		onMutate: () => setNotice(""),
 		onSuccess: async () => {
 			setNotice("Raport berhasil diterbitkan dan siap dikirim kepada wali.");
 			await queryClient.invalidateQueries({ queryKey: ["reports", semesterId] });
@@ -61,8 +63,17 @@ export function useReportPublication() {
 		},
 	});
 	const publishBatch = useMutation({
+		onMutate: () => setNotice(""),
 		mutationFn: async () => {
-			const reportIds = await api<string[]>(`/reports/publishable-ids?semesterId=${semesterId}`);
+			let reportIds: string[];
+			try {
+				reportIds = await api<string[]>(`/reports/publishable-ids?semesterId=${semesterId}`);
+			} catch (error) {
+				notifyActionError(
+					error instanceof Error ? error.message : "Daftar raport belum dapat dimuat. Coba lagi.",
+				);
+				throw error;
+			}
 			return api<PublicationJob>("/reports/publication-jobs", {
 				method: "POST",
 				body: JSON.stringify({ reportIds, semesterId }),
@@ -74,6 +85,13 @@ export function useReportPublication() {
 			setNotice("Publikasi batch sedang diproses di latar belakang.");
 		},
 	});
+	useEffect(() => {
+		if (publicationJob.isError) {
+			notifyActionError(
+				"Status publikasi belum dapat diperiksa. Muat ulang halaman untuk memeriksa raport.",
+			);
+		}
+	}, [publicationJob.isError]);
 
 	useEffect(() => {
 		if (!publicationJob.data) return;
@@ -82,10 +100,18 @@ export function useReportPublication() {
 			total: publicationJob.data.total_count,
 		});
 		if (!["COMPLETED", "FAILED"].includes(publicationJob.data.status)) return;
+		if (publicationJob.data.failed_count || publicationJob.data.status === "FAILED")
+			notifyActionError(
+				publicationJob.data.failed_count
+					? `${publicationJob.data.failed_count} raport belum dapat diterbitkan. Periksa daftar publikasi lalu coba lagi.`
+					: "Publikasi raport belum dapat diselesaikan. Periksa daftar publikasi lalu coba lagi.",
+			);
 		setNotice(
-			publicationJob.data.failed_count
-				? `${publicationJob.data.completed_count} raport berhasil diterbitkan. ${publicationJob.data.failed_count} raport belum dapat diterbitkan.`
-				: "Seluruh raport batch berhasil diterbitkan dan siap dikirim kepada wali.",
+			publicationJob.data.status === "FAILED" && !publicationJob.data.failed_count
+				? "Publikasi raport belum dapat diselesaikan."
+				: publicationJob.data.failed_count
+					? `${publicationJob.data.completed_count} raport berhasil diterbitkan. ${publicationJob.data.failed_count} raport belum dapat diterbitkan.`
+					: "Seluruh raport batch berhasil diterbitkan dan siap dikirim kepada wali.",
 		);
 		void queryClient.invalidateQueries({ queryKey: ["reports", semesterId] });
 		void queryClient.invalidateQueries({ queryKey: ["reports"] });
@@ -109,12 +135,6 @@ export function useReportPublication() {
 		batchPending,
 		counts,
 		deliveryFilter,
-		error:
-			publish.error instanceof Error
-				? publish.error.message
-				: publish.error
-					? "Raport belum dapat diterbitkan. Coba lagi."
-					: "",
 		notice,
 		page,
 		progress,

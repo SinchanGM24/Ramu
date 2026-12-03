@@ -2,7 +2,8 @@
 
 import type { FormEvent } from "react";
 import { useEffect, useState } from "react";
-import { api, API_URL } from "@/lib/api";
+import { api, ApiError, API_URL } from "@/lib/api";
+import { notifyActionError } from "@/lib/action-notifications";
 import { ParentAccessForm } from "./components/parent-access-form";
 import { ParentReportContent } from "./components/parent-report-content";
 import type { ParentReport } from "./types";
@@ -30,8 +31,12 @@ export function ParentReportViewer({ token }: { token: string }) {
 		try {
 			await api("/parent/verify", { method: "POST", body: JSON.stringify({ token, pin }) });
 			await load();
-		} catch {
-			setError("PIN atau tautan tidak valid.");
+		} catch (cause) {
+			setError(
+				cause instanceof ApiError && (cause.status === 400 || cause.status === 401)
+					? "PIN atau tautan tidak valid."
+					: "Akses raport belum dapat diperiksa. Periksa koneksi lalu coba lagi.",
+			);
 		} finally {
 			setLoading(false);
 		}
@@ -39,17 +44,19 @@ export function ParentReportViewer({ token }: { token: string }) {
 
 	async function download() {
 		if (demo) return window.print();
-		const response = await fetch(`${API_URL}/api/parent/report-pdf`, { credentials: "include" });
-		if (!response.ok) {
+		try {
+			const response = await fetch(`${API_URL}/api/parent/report-pdf`, { credentials: "include" });
+			if (!response.ok) throw new Error();
+			const url = URL.createObjectURL(await response.blob());
+			const link = document.createElement("a");
+			link.href = url;
+			link.download = "raport-anak.pdf";
+			link.click();
+			URL.revokeObjectURL(url);
+		} catch {
 			setError("PDF raport belum dapat diunduh.");
-			return;
+			notifyActionError("PDF raport belum dapat diunduh. Silakan coba lagi.");
 		}
-		const url = URL.createObjectURL(await response.blob());
-		const link = document.createElement("a");
-		link.href = url;
-		link.download = "raport-anak.pdf";
-		link.click();
-		URL.revokeObjectURL(url);
 	}
 
 	if (!report)

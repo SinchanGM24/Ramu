@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileImage, ImagePlus, Images, Upload } from "lucide-react";
-import { api, API_URL } from "@/lib/api";
+import { api } from "@/lib/api";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -43,21 +43,18 @@ export function ReportPortfolioPage({ reportId }: { reportId: string }) {
 				form.append("file", file);
 				form.append("caption", caption);
 				form.append("includedInReport", String(include));
-				const response = await fetch(`${API_URL}/api/reports/${reportId}/portfolio`, {
+				await api(`/reports/${reportId}/portfolio`, {
 					method: "POST",
-					credentials: "include",
 					body: form,
 				});
-
-				if (!response.ok) throw new Error();
 			}
 
 			setFile(undefined);
 			setCaption("");
 			await queryClient.invalidateQueries({ queryKey: ["report-portfolio", reportId] });
-		} catch {
+		} catch (cause) {
 			setError(
-				"Foto portfolio tidak dapat diunggah. Gunakan JPG, PNG, atau WebP dengan ukuran maksimal 5 MB.",
+				cause instanceof Error ? cause.message : "Foto portfolio tidak dapat diunggah. Coba lagi.",
 			);
 		} finally {
 			setSaving(false);

@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { api, ApiError, API_URL } from "@/lib/api";
+import { notifyActionError } from "@/lib/action-notifications";
 import { Button } from "@/components/ui/button";
 import { ParentBookAccessForm } from "./components/parent-book-access-form";
 import { ParentBookReportList } from "./components/parent-book-report-list";
@@ -74,6 +75,7 @@ export function ParentBookPage() {
 			setReport(result.report);
 		} catch {
 			await handleReportError("Raport tidak dapat dibuka. Silakan coba lagi.");
+			notifyActionError("Raport tidak dapat dibuka. Silakan coba lagi.");
 		}
 	}
 
@@ -84,6 +86,7 @@ export function ParentBookPage() {
 			});
 			if (!response.ok) {
 				await handleReportError("PDF raport belum dapat diunduh.");
+				notifyActionError("PDF raport belum dapat diunduh. Silakan coba lagi.");
 				return;
 			}
 			const url = URL.createObjectURL(await response.blob());
@@ -94,6 +97,7 @@ export function ParentBookPage() {
 			URL.revokeObjectURL(url);
 		} catch {
 			await handleReportError("PDF raport belum dapat diunduh.");
+			notifyActionError("PDF raport belum dapat diunduh. Silakan coba lagi.");
 		}
 	}
 
