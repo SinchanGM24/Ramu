@@ -49,10 +49,10 @@ describe("ReportDeliveriesController", () => {
     expect(roles).toEqual([["SCHOOL_ADMIN"], ["SCHOOL_ADMIN", "TEACHER"]]);
   });
 
-  it("shares the existing book token with an authorized guardian without issuing new credentials", async () => {
+  it.each([22, 43])("shares a %i-character book token with an authorized guardian without issuing new credentials", async (length) => {
     const queries: Array<{ sql: string; values: unknown[] }> = [];
     const events: unknown[] = [];
-    const token = "a".repeat(43);
+    const token = "a".repeat(length);
     const controller = new ReportDeliveriesController(
       { require: (request: { auth: unknown }) => request.auth } as never,
       { transaction: async (fn: (client: unknown) => Promise<unknown>) => fn({

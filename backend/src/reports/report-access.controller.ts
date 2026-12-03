@@ -59,7 +59,8 @@ export class ReportAccessController {
       if (!student) throw new NotFoundException("Raport tidak ditemukan");
       if (!student.student_number?.trim())
         throw new BadRequestException("Isi nomor induk murid sebelum membuat token buku raport.");
-      const token = randomBytes(32).toString("base64url");
+      // 128 bits of cryptographic randomness, encoded as 22 URL-safe characters.
+      const token = randomBytes(16).toString("base64url");
       const book = (await client.query<{ id: string }>(
         `INSERT INTO student_report_books(school_id,student_id,token_hash)
          VALUES($1,$2,$3)

@@ -21,6 +21,7 @@ describe("ReportAccessController", () => {
     );
 
     const result = await controller.createBookAccess({} as never, "report-a");
+    expect(result.token).toMatch(/^[A-Za-z0-9_-]{22}$/);
     const write = queries.find((entry) => entry.sql.includes("INSERT INTO student_report_books"));
     expect(write?.values).toEqual([
       "school-a",

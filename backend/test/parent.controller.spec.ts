@@ -34,7 +34,7 @@ describe("ParentController", () => {
     expect(cookieSet).toBe(false);
   });
 
-  it("uses a short-lived httpOnly cookie for a successfully verified book", async () => {
+  it.each([22, 43])("uses a short-lived httpOnly cookie for a verified book with a %i-character token", async (length) => {
     let cookieOptions: Record<string, unknown> | undefined;
     const controller = new ParentController(
       { query: async () => ({ rows: [{ opened: true }] }) } as never,
@@ -42,7 +42,7 @@ describe("ParentController", () => {
       new RequestRateLimiter(),
     );
     await controller.verifyBook(
-      { studentNumber: "123", token: "a".repeat(43) },
+      { studentNumber: "123", token: "a".repeat(length) },
       { setCookie: (_name: string, _value: string, options: Record<string, unknown>) => { cookieOptions = options; } } as never,
       { ip: "203.0.113.5" } as never,
     );
