@@ -6,6 +6,7 @@ import { ConfirmationDialog } from "@/components/shared/confirmation-dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { api } from "@/lib/api";
+import { AddDeliveryGuardian } from "./add-delivery-guardian";
 import type { Recipient } from "../types";
 
 type BookStatus = { studentNumber: string | null; hasToken: boolean };
@@ -126,6 +127,38 @@ export function ReportBookAccessPanel({ reportId }: { reportId: string }) {
 							))}
 						</select>
 					</label>
+					{recipients.isLoading ? (
+						<p role="status" className="text-sm text-slate-600">
+							Memuat kontak wali...
+						</p>
+					) : recipients.isError ? (
+						<div role="alert" className="text-sm text-red-700">
+							<p>Kontak wali belum dapat dimuat.</p>
+							<Button
+								type="button"
+								variant="secondary"
+								className="mt-2"
+								onClick={() => void recipients.refetch()}
+							>
+								Coba lagi
+							</Button>
+						</div>
+					) : !recipients.data?.length ? (
+						<p className="text-sm text-[#637065]">
+							Belum ada kontak wali penerima. Tambahkan kontak untuk membagikan raport.
+						</p>
+					) : null}
+					<AddDeliveryGuardian
+						reportId={reportId}
+						onAdded={(id) => {
+							if (id) setRecipient(id);
+							setNotice(
+								id
+									? "Kontak wali tersimpan dan dipilih sebagai penerima."
+									: "Kontak wali tersimpan. Aktifkan sebagai penerima untuk membagikan raport.",
+							);
+						}}
+					/>
 					<Button type="button" disabled={!token || !recipient} onClick={() => void share()}>
 						Kirim lewat WhatsApp
 					</Button>

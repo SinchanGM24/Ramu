@@ -2,6 +2,17 @@ import { demoParentProfileByToken } from "./demo-parent-reports";
 
 const reportId = "demo-report";
 const studentId = "demo-student";
+let demoGuardians = [
+	{
+		id: "guardian-1",
+		name: "Sari Wulandari",
+		relationship: "Ibu",
+		phone: "0812-0000-0000",
+		occupation: "Wiraswasta" as string | null,
+		is_primary: true,
+		is_delivery_recipient: true,
+	},
+];
 const semesterId = "demo-semester";
 const academicYearId = "demo-year";
 let reviewStatus: "SUBMITTED" | "IN_REVIEW" | "APPROVED" = "SUBMITTED";
@@ -605,6 +616,32 @@ export function demoResponse(path: string, options: RequestInit): unknown {
 	}
 
 	if (pathname === "/students/requests") return [];
+	if (pathname === `/students/${studentId}/guardians` && method === "POST") {
+		const input = JSON.parse(String(options.body)) as {
+			name: string;
+			relationship: string;
+			phone: string;
+			occupation: string | null;
+			isDeliveryRecipient: boolean;
+		};
+		if (input.isDeliveryRecipient)
+			demoGuardians = demoGuardians.map((guardian) => ({
+				...guardian,
+				is_primary: false,
+				is_delivery_recipient: false,
+			}));
+		const guardian = {
+			id: `guardian-${Date.now()}`,
+			name: input.name,
+			relationship: input.relationship,
+			phone: input.phone,
+			occupation: input.occupation,
+			is_primary: input.isDeliveryRecipient,
+			is_delivery_recipient: input.isDeliveryRecipient,
+		};
+		demoGuardians = [...demoGuardians, guardian];
+		return guardian;
+	}
 	if (pathname === `/students/${studentId}`) {
 		return {
 			id: studentId,
@@ -617,17 +654,7 @@ export function demoResponse(path: string, options: RequestInit): unknown {
 			religion: "Islam",
 			child_order: 1,
 			address: "Jl. Melati No. 12, Kota Contoh",
-			guardians: [
-				{
-					id: "guardian-1",
-					name: "Sari Wulandari",
-					relationship: "Ibu",
-					phone: "0812-0000-0000",
-					occupation: "Wiraswasta",
-					is_primary: true,
-					is_delivery_recipient: true,
-				},
-			],
+			guardians: demoGuardians,
 			enrollments: [
 				{
 					id: "enrollment-1",
@@ -733,16 +760,9 @@ export function demoResponse(path: string, options: RequestInit): unknown {
 		return deleted;
 	}
 	if (pathname === `/reports/${reportId}/delivery-recipients`) {
-		return [
-			{
-				id: "guardian-1",
-				name: "Sari Wulandari",
-				relationship: "Ibu",
-				phone: "0812-0000-0000",
-				is_primary: true,
-				student_lifecycle_status: "ACTIVE",
-			},
-		];
+		return demoGuardians
+			.filter((guardian) => guardian.is_delivery_recipient)
+			.map((guardian) => ({ ...guardian, student_lifecycle_status: "ACTIVE" }));
 	}
 	if (pathname === `/reports/${reportId}/delivery-context`) return { studentId };
 	if (pathname === `/reports/${reportId}/deliveries`)
