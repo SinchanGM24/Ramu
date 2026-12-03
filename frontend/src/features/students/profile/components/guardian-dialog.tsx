@@ -10,11 +10,18 @@ const inputClass =
 type GuardianDialogProps = {
 	guardian: Guardian | null;
 	pending: boolean;
+	error?: string;
 	onClose: () => void;
 	onSubmit: (body: unknown) => void;
 };
 
-export function GuardianDialog({ guardian, pending, onClose, onSubmit }: GuardianDialogProps) {
+export function GuardianDialog({
+	guardian,
+	pending,
+	error,
+	onClose,
+	onSubmit,
+}: GuardianDialogProps) {
 	function submit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		const form = new FormData(event.currentTarget);
@@ -89,6 +96,11 @@ export function GuardianDialog({ guardian, pending, onClose, onSubmit }: Guardia
 						Kontak ini menjadi kontak utama dan menerima tautan raport setelah diterbitkan.
 					</span>
 				</SwitchField>
+				{error ? (
+					<p role="alert" className="text-sm text-red-700 md:col-span-2">
+						{error}
+					</p>
+				) : null}
 				<div className="flex gap-2 md:col-span-2">
 					<Button disabled={pending}>{pending ? "Menyimpan…" : "Simpan kontak"}</Button>
 					<Button type="button" variant="ghost" onClick={onClose}>
