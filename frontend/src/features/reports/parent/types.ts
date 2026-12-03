@@ -6,7 +6,7 @@ export type ParentReportItem = {
 };
 
 export type ParentReport = {
-	school?: { name?: string | null };
+	school?: { name?: string | null; logo_storage_key?: string | null };
 	student?: {
 		name?: string;
 		nickname?: string | null;

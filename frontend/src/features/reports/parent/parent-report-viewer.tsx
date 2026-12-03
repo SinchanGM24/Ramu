@@ -2,7 +2,7 @@
 
 import type { FormEvent } from "react";
 import { useEffect, useState } from "react";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, API_URL } from "@/lib/api";
 import { notifyActionError } from "@/lib/action-notifications";
 import { ParentAccessForm } from "./components/parent-access-form";
 import { ParentReportContent } from "./components/parent-report-content";
@@ -58,6 +58,9 @@ export function ParentReportViewer({ token }: { token: string }) {
 		<ParentReportContent
 			report={report}
 			error={error}
+			logoUrl={
+				!demo && report.school?.logo_storage_key ? `${API_URL}/api/parent/report-logo` : undefined
+			}
 			onDownload={() => {
 				if (demo) return window.print();
 				void downloadReportPdf("/parent/report-pdf").catch(() => {

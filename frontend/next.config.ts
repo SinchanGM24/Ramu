@@ -32,9 +32,9 @@ const nextConfig: NextConfig = {
 	outputFileTracingRoot: path.resolve(__dirname, ".."),
 	outputFileTracingIncludes: {
 		"/api/*": [
-			"../node_modules/pdfkit/js/standard-fonts/**/*",
-			"../backend/node_modules/pdfkit/js/standard-fonts/**/*",
-			"./node_modules/pdfkit/js/standard-fonts/**/*",
+			"../node_modules/@sparticuz/chromium/bin/**/*",
+			"../backend/node_modules/@sparticuz/chromium/bin/**/*",
+			"./node_modules/@sparticuz/chromium/bin/**/*",
 		],
 	},
 	basePath,
@@ -59,7 +59,8 @@ const nextConfig: NextConfig = {
 		"@fastify/cors",
 		"@fastify/multipart",
 		"argon2",
-		"pdfkit",
+		"@sparticuz/chromium",
+		"puppeteer-core",
 		"pg",
 		"sharp",
 	],
