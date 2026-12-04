@@ -16,6 +16,26 @@ export type DatabaseRuntimeConfig = {
   statementTimeoutMs: number;
 };
 
+/** Preserve node-postgres's current certificate and hostname verification. */
+export function normalizeRuntimeConnectionString(connectionString: string | undefined) {
+  if (!connectionString) return connectionString;
+  let url: URL;
+  try {
+    url = new URL(connectionString);
+  } catch {
+    return connectionString;
+  }
+  const modes = url.searchParams.getAll("sslmode");
+  const mode = modes[modes.length - 1];
+  const compatibility = url.searchParams.getAll("uselibpqcompat");
+  if (
+    !["prefer", "require", "verify-ca"].includes(mode ?? "") ||
+    compatibility[compatibility.length - 1] === "true"
+  ) return connectionString;
+  url.searchParams.set("sslmode", "verify-full");
+  return url.toString();
+}
+
 function boundedEnvironmentNumber(
   value: string | undefined,
   fallback: number,
@@ -83,7 +103,7 @@ export class DatabaseService implements OnModuleDestroy, OnModuleInit {
   private readonly logger = new Logger(DatabaseService.name);
   private readonly runtimeConfig = getDatabaseRuntimeConfig();
   readonly pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
+    connectionString: normalizeRuntimeConnectionString(process.env.DATABASE_URL),
     max: this.runtimeConfig.maxConnections,
     idleTimeoutMillis: this.runtimeConfig.idleTimeoutMs,
     connectionTimeoutMillis: this.runtimeConfig.connectionTimeoutMs,
