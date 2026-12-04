@@ -66,6 +66,19 @@ describe("DashboardController", () => {
     await expect(controllerFor(queries).activity(request("PRINCIPAL"))).rejects.toBeInstanceOf(UnauthorizedException);
     expect(queries).toHaveLength(0);
   });
+  it("applies search in tenant-scoped queries and validates input", async () => {
+    const queries: Array<{ sql: string; values?: unknown[] }> = [];
+    const controller = controllerFor(queries);
+    await controller.activity(request("SCHOOL_ADMIN"), "2", undefined, undefined, "  Sari  ");
+    expect(queries).toHaveLength(2);
+    expect(queries[0].sql).toContain("log.school_id=$1");
+    expect(queries[0].sql).toContain("event.school_id=$1");
+    expect(queries[0].sql).toContain("AT TIME ZONE current_setting('TimeZone')");
+    expect(queries[0].values).toEqual(["school-1", null, null, "Sari", 10, 10]);
+    expect(queries[1].values).toEqual(["school-1", null, null, "Sari"]);
+    await expect(controller.activity(request("SCHOOL_ADMIN"), "1", undefined, undefined, "a".repeat(101))).rejects.toThrow();
+    await expect(controller.activity(request("PRINCIPAL"), "1", undefined, undefined, "Sari")).rejects.toThrow();
+  });
   it("restricts onboarding to the school admin and scopes its query to their school", async () => {
     const queries: Array<{ sql: string; values?: unknown[] }> = [];
     const controller = controllerFor(queries);

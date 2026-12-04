@@ -8,27 +8,22 @@ import { Card } from "@/components/ui/card";
 import { api, API_URL } from "@/lib/api";
 import { authSessionQueryOptions } from "@/features/auth/session";
 import { SchoolProfileForm } from "./components/school-profile-form";
-
-type School = {
-	id: string;
-	name: string;
-	address?: string | null;
-	phone?: string | null;
-	has_logo?: boolean;
-	updated_at?: string;
-};
+import { schoolQueryKey, type CurrentSchool } from "./school-time-zone";
 
 export function SchoolProfilePage() {
 	const queryClient = useQueryClient();
-	const school = useQuery({
-		queryKey: ["school", "current"],
-		queryFn: () => api<School>("/schools/current"),
-	});
 	const session = useQuery(authSessionQueryOptions);
+	const queryKey = schoolQueryKey(session.data?.schoolId);
+	const school = useQuery({
+		queryKey,
+		queryFn: () => api<CurrentSchool>("/schools/current"),
+		enabled: Boolean(session.data?.schoolId),
+	});
 	const editable = session.data?.role === "SCHOOL_ADMIN";
 	const [name, setName] = useState("");
 	const [address, setAddress] = useState("");
 	const [phone, setPhone] = useState("");
+	const [timeZone, setTimeZone] = useState("Asia/Makassar");
 	const [notice, setNotice] = useState("");
 	const [error, setError] = useState("");
 	const [saving, setSaving] = useState(false);
@@ -38,6 +33,7 @@ export function SchoolProfilePage() {
 			setName(school.data.name);
 			setAddress(school.data.address || "");
 			setPhone(school.data.phone || "");
+			setTimeZone(school.data.time_zone);
 		}
 	}, [school.data]);
 	async function save() {
@@ -45,15 +41,17 @@ export function SchoolProfilePage() {
 		setNotice("");
 		setSaving(true);
 		try {
-			const updated = await api<School>("/schools/current", {
+			const updated = await api<CurrentSchool>("/schools/current", {
 				method: "PATCH",
 				body: JSON.stringify({
 					name: name.trim(),
 					address: address.trim() || undefined,
 					phone: phone.trim() || undefined,
+					timeZone,
 				}),
 			});
-			queryClient.setQueryData(["school", "current"], updated);
+			queryClient.setQueryData(queryKey, updated);
+			void queryClient.invalidateQueries();
 			setNotice("Profil sekolah berhasil disimpan.");
 		} catch (cause) {
 			setError(cause instanceof Error ? cause.message : "Profil sekolah tidak dapat disimpan.");
@@ -73,8 +71,11 @@ export function SchoolProfilePage() {
 		try {
 			const form = new FormData();
 			form.append("file", file);
-			const updated = await api<School>("/schools/current/logo", { method: "POST", body: form });
-			queryClient.setQueryData(["school", "current"], updated);
+			const updated = await api<CurrentSchool>("/schools/current/logo", {
+				method: "POST",
+				body: form,
+			});
+			queryClient.setQueryData(queryKey, updated);
 			setNotice("Logo sekolah berhasil diperbarui.");
 		} catch (cause) {
 			setError(cause instanceof Error ? cause.message : "Logo sekolah tidak dapat diunggah.");
@@ -133,12 +134,14 @@ export function SchoolProfilePage() {
 							logoUrl={logoUrl}
 							name={name}
 							phone={phone}
+							timeZone={timeZone}
 							saving={saving}
 							uploadingLogo={uploadingLogo}
 							onAddressChange={setAddress}
 							onLogoUpload={(file) => void uploadLogo(file)}
 							onNameChange={setName}
 							onPhoneChange={setPhone}
+							onTimeZoneChange={setTimeZone}
 							onSubmit={() => void save()}
 						/>
 					</div>

@@ -586,23 +586,19 @@ export class LifecycleController {
         "UPDATE student_enrollments SET effective_end_on=$2,status='TRANSFERRED',ended_at=CASE WHEN $2<=CURRENT_DATE THEN now() ELSE ended_at END WHERE id=$1 AND school_id=$3",
         [source.id, item.effectiveOn, actor.schoolId],
       );
-    const status =
-      item.effectiveOn > new Date().toISOString().slice(0, 10)
-        ? "SCHEDULED"
-        : "ACTIVE";
     const enrollment = (
       await c.query(
-        "INSERT INTO student_enrollments(school_id,student_id,academic_year_id,class_period_id,status,started_at,effective_start_on) VALUES($1,$2,$3,$4,$5,now(),$6) RETURNING *",
+        "INSERT INTO student_enrollments(school_id,student_id,academic_year_id,class_period_id,status,started_at,effective_start_on) VALUES($1,$2,$3,$4,CASE WHEN $5::date > CURRENT_DATE THEN 'SCHEDULED' ELSE 'ACTIVE' END,now(),$5) RETURNING *",
         [
           actor.schoolId,
           item.studentId,
           target.academic_year_id,
           target.id,
-          status,
           item.effectiveOn,
         ],
       )
     ).rows[0];
+    const status = enrollment.status;
     if (status === "ACTIVE")
       await c.query(
         "UPDATE reports SET student_enrollment_id=$1,updated_at=now() WHERE student_id=$2 AND school_id=$4 AND status IN ('DRAFT','REVISION_REQUIRED') AND semester_id IN (SELECT id FROM semesters WHERE academic_year_id=$3 AND school_id=$4)",

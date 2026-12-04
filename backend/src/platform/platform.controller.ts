@@ -25,6 +25,7 @@ import { verifyPlatformAuthenticator } from "./authenticator-verification";
 import { isKnownPlatformDevice } from "./trusted-device-policy";
 import { newTrustedDeviceToken, trustedDeviceCookie, trustedDeviceLabel, trustedDeviceTokenHash } from "./trusted-device";
 import { DatabaseService } from "../database/database.service";
+import { assertTimeZone } from "../common/local-date";
 import {
   rateLimitFingerprint,
   RequestRateLimiter,
@@ -70,6 +71,7 @@ const createTenantSchema = z.object({
   phone: z.string().trim().max(40).optional(),
   adminName: z.string().trim().min(2).max(120),
   adminEmail: z.string().trim().email().max(320),
+  timeZone: z.string().trim().min(1).max(100).optional(),
 });
 const tenantAdminPasswordSchema = z
   .object({
@@ -380,6 +382,7 @@ export class PlatformController {
     const passwordHash = await this.auth.hashPassword(password);
     try {
       return await this.db.transaction(async (client) => {
+        if (input.timeZone) await assertTimeZone(client, input.timeZone);
         const created = await client.query<{
           school_id: string;
           admin_user_id: string;
@@ -397,6 +400,7 @@ export class PlatformController {
         await client.query("SELECT set_config('app.school_id', $1, true)", [
           tenant.school_id,
         ]);
+        if (input.timeZone) await client.query("UPDATE schools SET time_zone=$2 WHERE id=$1", [tenant.school_id, input.timeZone]);
         await ensureDefaultTkFramework(client, tenant.school_id);
         return {
           schoolId: tenant.school_id,

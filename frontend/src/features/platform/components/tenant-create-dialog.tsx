@@ -1,4 +1,4 @@
-import { FormEvent } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { ModalDialog } from "@/components/shared/modal-dialog";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,20 @@ export function TenantCreateDialog({
 	onClose: () => void;
 	onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }) {
+	const [timeZone, setTimeZone] = useState("Asia/Makassar");
+	const [zones, setZones] = useState<string[]>([]);
+	useEffect(() => {
+		const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+		if (deviceZone) setTimeZone(deviceZone);
+		setZones(
+			(
+				Intl as typeof Intl & { supportedValuesOf?: (key: "timeZone") => string[] }
+			).supportedValuesOf?.("timeZone") ?? [],
+		);
+	}, []);
+	const choices = [
+		...new Set(["Asia/Makassar", "Asia/Jakarta", "Asia/Jayapura", "UTC", timeZone, ...zones]),
+	].sort();
 	return (
 		<ModalDialog
 			title="Tambah tenant"
@@ -74,6 +88,25 @@ export function TenantCreateDialog({
 						placeholder="08xxxxxxxxxx"
 						className={`${inputClass} mt-1.5`}
 					/>
+				</label>
+				<label className="text-sm font-semibold text-[#543b2e] md:col-span-2">
+					Zona waktu sekolah
+					<select
+						required
+						name="timeZone"
+						value={timeZone}
+						onChange={(event) => setTimeZone(event.target.value)}
+						className={`${inputClass} mt-1.5`}
+					>
+						{choices.map((zone) => (
+							<option key={zone} value={zone}>
+								{zone}
+							</option>
+						))}
+					</select>
+					<span className="mt-1 block text-xs font-normal text-[#8b7061]">
+						Periksa zona waktu sesuai lokasi sekolah sebelum membuat tenant.
+					</span>
 				</label>
 				<label className="text-sm font-semibold text-[#543b2e] md:col-span-2">
 					Alamat <span className="font-normal text-[#8b7061]">(opsional)</span>

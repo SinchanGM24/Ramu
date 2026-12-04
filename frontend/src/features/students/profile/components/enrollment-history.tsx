@@ -1,4 +1,5 @@
 import { useAcademicTerminology } from "@/features/academic/terminology";
+import { useSchoolTimeZone } from "@/features/settings/school-time-zone";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { reportPreviewHref } from "@/features/reports/utils/report-navigation";
@@ -16,6 +17,7 @@ export function EnrollmentHistory({
 	studentId,
 }: EnrollmentHistoryProps) {
 	const { term } = useAcademicTerminology();
+	const timeZone = useSchoolTimeZone();
 	return (
 		<Card>
 			<h2 className="text-lg font-bold tracking-[-0.02em] text-brand-950">
@@ -58,9 +60,10 @@ export function EnrollmentHistory({
 									</span>
 									<span className="mt-1 block text-xs text-[#637065]">
 										Diterbitkan{" "}
-										{new Intl.DateTimeFormat("id-ID", { dateStyle: "long" }).format(
-											new Date(report.published_at),
-										)}{" "}
+										{new Intl.DateTimeFormat("id-ID", {
+											dateStyle: "long",
+											timeZone,
+										}).format(new Date(report.published_at))}{" "}
 										· Versi {report.version_number}
 									</span>
 								</span>

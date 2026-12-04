@@ -104,9 +104,9 @@ export class ReportDeliveriesController {
          JOIN guardian_contacts g ON g.id = d.guardian_contact_id AND g.school_id = d.school_id
          WHERE rv.report_id = $1 AND d.school_id = $2
            AND ($4::int IS NULL OR (
-             d.created_at >= make_timestamptz($4,COALESCE($3,1),1,0,0,0,'Asia/Jakarta')
-             AND d.created_at < (make_date($4,COALESCE($3,1),1) + CASE WHEN $3::int IS NULL THEN interval '1 year' ELSE interval '1 month' END) AT TIME ZONE 'Asia/Jakarta'
-           )) AND ($3::int IS NULL OR $4::int IS NOT NULL OR EXTRACT(MONTH FROM d.created_at AT TIME ZONE 'Asia/Jakarta')=$3)`;
+             d.created_at >= make_timestamptz($4,COALESCE($3,1),1,0,0,0,current_setting('TimeZone'))
+             AND d.created_at < (make_date($4,COALESCE($3,1),1) + CASE WHEN $3::int IS NULL THEN interval '1 year' ELSE interval '1 month' END) AT TIME ZONE current_setting('TimeZone')
+           )) AND ($3::int IS NULL OR $4::int IS NOT NULL OR EXTRACT(MONTH FROM d.created_at AT TIME ZONE current_setting('TimeZone'))=$3)`;
       const values = [reportId, actor.schoolId, period.month ?? null, period.year ?? null];
       const [result, count] = await Promise.all([
         client.query(

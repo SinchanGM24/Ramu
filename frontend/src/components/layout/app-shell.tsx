@@ -1,9 +1,10 @@
 import { ReactNode } from "react";
 import { DesktopSidebar } from "./desktop-sidebar";
 import { MobileNavigation } from "./mobile-navigation";
+import { SchoolTimeZoneProvider } from "@/features/settings/school-time-zone";
 export function AppShell({ children }: { children: ReactNode }) {
 	return (
-		<>
+		<SchoolTimeZoneProvider>
 			<DesktopSidebar />
 			<MobileNavigation />
 			<main
@@ -12,6 +13,6 @@ export function AppShell({ children }: { children: ReactNode }) {
 			>
 				<div className="mx-auto w-full max-w-7xl">{children}</div>
 			</main>
-		</>
+		</SchoolTimeZoneProvider>
 	);
 }

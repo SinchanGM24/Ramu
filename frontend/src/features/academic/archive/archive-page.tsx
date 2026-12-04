@@ -8,6 +8,8 @@ import { PeriodFilters } from "@/components/shared/period-filters";
 import { Card } from "@/components/ui/card";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { api } from "@/lib/api";
+import { localDate } from "@/lib/local-date";
+import { useSchoolTimeZone } from "@/features/settings/school-time-zone";
 import { notifyActionSuccess } from "@/lib/action-notifications";
 import { authSessionQueryOptions } from "@/features/auth/session";
 import { ArchivedStudentsList } from "./components/archived-students-list";
@@ -19,6 +21,7 @@ type Paginated<T> = { items: T[]; total: number; page: number; limit: number };
 const pageSize = 10;
 
 export function ArchivePage() {
+	const timeZone = useSchoolTimeZone();
 	const qc = useQueryClient(),
 		[search, setSearch] = useState(""),
 		[studentPage, setStudentPage] = useState(1),
@@ -62,11 +65,7 @@ export function ArchivePage() {
 				method: "POST",
 				body: JSON.stringify({
 					studentId,
-					effectiveOn: new Intl.DateTimeFormat("en-CA", {
-						year: "numeric",
-						month: "2-digit",
-						day: "2-digit",
-					}).format(new Date()),
+					effectiveOn: localDate(new Date(), timeZone),
 					reason,
 				}),
 			});

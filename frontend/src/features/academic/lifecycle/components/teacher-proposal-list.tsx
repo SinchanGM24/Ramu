@@ -1,5 +1,6 @@
 import { AlertCircle, Clock3, RotateCcw } from "lucide-react";
 import { useAcademicTerminology } from "@/features/academic/terminology";
+import { useSchoolTimeZone } from "@/features/settings/school-time-zone";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { LifecycleProposal } from "../types";
@@ -10,10 +11,13 @@ type TeacherProposalListProps = {
 	onResubmit: (proposal: LifecycleProposal) => void;
 };
 
-function formatDate(value?: string | null) {
+function formatDate(value: string | null | undefined, timeZone: string) {
 	if (!value) return null;
 
-	return new Intl.DateTimeFormat("id-ID", { dateStyle: "medium" }).format(new Date(value));
+	return new Intl.DateTimeFormat("id-ID", {
+		dateStyle: "medium",
+		timeZone,
+	}).format(new Date(value));
 }
 
 function proposalLabel(type: LifecycleProposal["operation_type"]) {
@@ -22,6 +26,7 @@ function proposalLabel(type: LifecycleProposal["operation_type"]) {
 
 export function TeacherProposalList({ proposals, loading, onResubmit }: TeacherProposalListProps) {
 	const { term } = useAcademicTerminology();
+	const timeZone = useSchoolTimeZone();
 	if (loading) {
 		return <Card className="mb-6 text-sm text-slate-500">Memuat pengajuan Anda…</Card>;
 	}
@@ -60,7 +65,8 @@ export function TeacherProposalList({ proposals, loading, onResubmit }: TeacherP
 										</span>
 									</div>
 									<p className="mt-1 text-sm text-slate-500">
-										{proposal.students.length} murid · Diajukan {formatDate(proposal.created_at)}
+										{proposal.students.length} murid · Diajukan{" "}
+										{formatDate(proposal.created_at, timeZone)}
 									</p>
 								</div>
 								{rejected ? (

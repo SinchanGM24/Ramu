@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PaginationControls } from "@/components/shared/pagination-controls";
 import { useAcademicTerminology } from "@/features/academic/terminology";
+import { useSchoolTimeZone } from "@/features/settings/school-time-zone";
 import type { ResponseList } from "../types";
 
 export function ResponseListView({
@@ -19,15 +20,18 @@ export function ResponseListView({
 	onRetry: () => void;
 }) {
 	const { term } = useAcademicTerminology();
+	const timeZone = useSchoolTimeZone();
 	const state = loading
 		? "Memuat tanggapan…"
 		: error
 			? "Tanggapan tidak dapat dimuat."
 			: "Belum ada tanggapan yang sesuai.";
 	const date = (value: string) =>
-		new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short" }).format(
-			new Date(value),
-		);
+		new Intl.DateTimeFormat("id-ID", {
+			dateStyle: "medium",
+			timeStyle: "short",
+			timeZone,
+		}).format(new Date(value));
 	return (
 		<>
 			<div className="mt-4 hidden md:block">

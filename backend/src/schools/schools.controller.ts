@@ -21,6 +21,7 @@ import {
 import { UploadConcurrencyLimiter } from "../common/upload-concurrency-limiter";
 import { ImageValidationService } from "../files/image-validation.service";
 import { ReportPdfService } from "../files/report-pdf.service";
+import { assertTimeZone } from "../common/local-date";
 
 @Controller("schools/current")
 export class SchoolsController {
@@ -39,7 +40,7 @@ export class SchoolsController {
       async (client) =>
         (
           await client.query(
-            "SELECT id,name,slug,address,phone,logo_storage_key IS NOT NULL AS has_logo,updated_at FROM schools WHERE id=$1",
+            "SELECT id,name,slug,address,phone,time_zone,logo_storage_key IS NOT NULL AS has_logo,updated_at FROM schools WHERE id=$1",
             [session.schoolId],
           )
         ).rows[0],
@@ -53,16 +54,19 @@ export class SchoolsController {
         name: z.string().min(2).max(160),
         address: z.string().max(500).optional(),
         phone: z.string().max(40).optional(),
+        timeZone: z.string().trim().min(1).max(100).optional(),
       })
       .parse(body);
     return this.db.transaction(async (client) => {
+      if (input.timeZone) await assertTimeZone(client, input.timeZone);
       const { rows } = await client.query(
-        "UPDATE schools SET name=$1,address=$2,phone=$3,updated_at=now() WHERE id=$4 RETURNING id,name,slug,address,phone,logo_storage_key IS NOT NULL AS has_logo",
+        "UPDATE schools SET name=$1,address=$2,phone=$3,time_zone=COALESCE($5,time_zone),updated_at=now() WHERE id=$4 RETURNING id,name,slug,address,phone,time_zone,logo_storage_key IS NOT NULL AS has_logo",
         [
           input.name,
           input.address ?? null,
           input.phone ?? null,
           session.schoolId,
+          input.timeZone ?? null,
         ],
       );
       await this.audit.record(
@@ -72,6 +76,7 @@ export class SchoolsController {
           action: "school.updated",
           entityType: "school",
           entityId: session.schoolId,
+          metadata: { timeZone: rows[0]?.time_zone },
         },
         client,
       );
@@ -103,7 +108,7 @@ export class SchoolsController {
       return this.db.transaction(async (client) => {
         const saved = (
           await client.query(
-            "UPDATE schools SET logo_storage_key=$1,logo_content_type=$2,updated_at=now() WHERE id=$3 RETURNING id,name,slug,address,phone,logo_storage_key IS NOT NULL AS has_logo",
+            "UPDATE schools SET logo_storage_key=$1,logo_content_type=$2,updated_at=now() WHERE id=$3 RETURNING id,name,slug,address,phone,time_zone,logo_storage_key IS NOT NULL AS has_logo",
             [storageKey, image.contentType, session.schoolId],
           )
         ).rows[0];

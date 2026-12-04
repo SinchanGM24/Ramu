@@ -1,5 +1,6 @@
 import { Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useSchoolTimeZone } from "@/features/settings/school-time-zone";
 import { ReviewStatus } from "./review-status";
 import type { ReviewReport } from "../types";
 
@@ -9,13 +10,16 @@ type ReviewQueueItemProps = {
 };
 
 export function ReviewQueueTableRow({ report, onOpenDetail }: ReviewQueueItemProps) {
+	const timeZone = useSchoolTimeZone();
 	return (
 		<tr className="border-b border-[#e7e7dc] transition-colors hover:bg-brand-50/35 last:border-0">
 			<td className="px-5 py-4 sm:px-6">
 				<p className="truncate font-semibold text-brand-950" title={report.student_name}>
 					{report.student_name}
 				</p>
-				<p className="mt-1 text-xs text-[#637065]">Dikirim {submittedAt(report.submitted_at)}</p>
+				<p className="mt-1 text-xs text-[#637065]">
+					Dikirim {submittedAt(report.submitted_at, timeZone)}
+				</p>
 			</td>
 			<td className="px-4 py-4 text-[#526156]">{report.semester_name}</td>
 			<td className="px-4 py-4">
@@ -29,12 +33,15 @@ export function ReviewQueueTableRow({ report, onOpenDetail }: ReviewQueueItemPro
 }
 
 export function ReviewQueueMobileItem({ report, onOpenDetail }: ReviewQueueItemProps) {
+	const timeZone = useSchoolTimeZone();
 	return (
 		<article className="rounded-2xl border border-[#e7e7dc] bg-white p-4">
 			<div className="flex items-start justify-between gap-3">
 				<div className="min-w-0">
 					<h2 className="truncate font-semibold text-brand-950">{report.student_name}</h2>
-					<p className="mt-1 text-xs text-[#637065]">Dikirim {submittedAt(report.submitted_at)}</p>
+					<p className="mt-1 text-xs text-[#637065]">
+						Dikirim {submittedAt(report.submitted_at, timeZone)}
+					</p>
 				</div>
 				<ReviewStatus status={report.status} />
 			</div>
@@ -55,8 +62,11 @@ function DetailButton({ onClick }: { onClick: () => void }) {
 	);
 }
 
-function submittedAt(value: string | null) {
+function submittedAt(value: string | null, timeZone: string) {
 	if (!value) return "Belum tersedia";
 
-	return new Intl.DateTimeFormat("id-ID", { dateStyle: "medium" }).format(new Date(value));
+	return new Intl.DateTimeFormat("id-ID", {
+		dateStyle: "medium",
+		timeZone,
+	}).format(new Date(value));
 }

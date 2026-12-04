@@ -168,9 +168,9 @@ export function TenantDetailPage({ id }: { id: string }) {
 						<div>
 							<dt className="text-slate-500">Dibuat</dt>
 							<dd className="mt-1 font-medium">
-								{new Intl.DateTimeFormat("id-ID", { dateStyle: "long" }).format(
-									new Date(data.createdAt),
-								)}
+								{new Intl.DateTimeFormat("id-ID", {
+									dateStyle: "long",
+								}).format(new Date(data.createdAt))}
 							</dd>
 						</div>
 					</dl>
