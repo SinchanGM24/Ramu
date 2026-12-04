@@ -1,4 +1,5 @@
 "use client";
+import type { ReactNode } from "react";
 import { useSchoolTimeZone } from "@/features/settings/school-time-zone";
 
 const months = [
@@ -21,11 +22,15 @@ const selectClass =
 export function PeriodFilters({
 	month,
 	year,
+	className,
+	children,
 	onMonthChange,
 	onYearChange,
 }: {
 	month: string;
 	year: string;
+	className?: string;
+	children?: ReactNode;
 	onMonthChange: (value: string) => void;
 	onYearChange: (value: string) => void;
 }) {
@@ -35,7 +40,7 @@ export function PeriodFilters({
 		Number(new Intl.DateTimeFormat("en", { year: "numeric", timeZone }).format(new Date())),
 	);
 	return (
-		<div className="my-4 grid gap-3 sm:max-w-md sm:grid-cols-2">
+		<div className={className ?? "my-4 grid gap-3 sm:max-w-md sm:grid-cols-2"}>
 			<label className="text-sm font-semibold text-[#35443a]">
 				Bulan
 				<select
@@ -80,6 +85,7 @@ export function PeriodFilters({
 					) : null}
 				</select>
 			</label>
+			{children}
 		</div>
 	);
 }
