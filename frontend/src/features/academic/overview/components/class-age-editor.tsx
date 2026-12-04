@@ -15,6 +15,7 @@ export function ClassAgeEditor({
 	const [min, setMin] = useState(ageMin?.toString() ?? "");
 	const [max, setMax] = useState(ageMax?.toString() ?? "");
 	const [error, setError] = useState("");
+	const [notice, setNotice] = useState("");
 	const client = useQueryClient();
 	const update = useMutation({
 		mutationFn: () =>
@@ -27,12 +28,16 @@ export function ClassAgeEditor({
 			}),
 		onSuccess: () => {
 			setError("");
+			setNotice("Rentang usia berhasil disimpan.");
 			void client.invalidateQueries({ queryKey: ["academic", "class-periods"] });
+			void client.invalidateQueries({ queryKey: ["academic", "class-groups"] });
 			void client.invalidateQueries({ queryKey: ["report-preview"] });
 		},
 	});
 	function submit(event: FormEvent) {
 		event.preventDefault();
+		setNotice("");
+		setError("");
 		if ((min === "") !== (max === "") || (min !== "" && Number(min) > Number(max))) {
 			setError("Isi kedua batas rentang usia dengan urutan yang sesuai.");
 			return;
@@ -47,7 +52,13 @@ export function ClassAgeEditor({
 					Usia minimum (tahun)
 					<input
 						value={min}
-						onChange={(e) => setMin(e.target.value)}
+						onChange={(e) => {
+							setMin(e.target.value);
+							setNotice("");
+							setError("");
+							update.reset();
+						}}
+						disabled={update.isPending}
 						type="number"
 						min="0"
 						max="18"
@@ -59,7 +70,13 @@ export function ClassAgeEditor({
 					Usia maksimum (tahun)
 					<input
 						value={max}
-						onChange={(e) => setMax(e.target.value)}
+						onChange={(e) => {
+							setMax(e.target.value);
+							setNotice("");
+							setError("");
+							update.reset();
+						}}
+						disabled={update.isPending}
 						type="number"
 						min="0"
 						max="18"
@@ -68,6 +85,11 @@ export function ClassAgeEditor({
 					/>
 				</label>
 			</div>
+			{notice ? (
+				<p role="status" className="mt-2 text-sm text-emerald-700">
+					{notice}
+				</p>
+			) : null}
 			{error || update.error ? (
 				<p role="alert" className="mt-2 text-sm text-red-700">
 					{error ||
