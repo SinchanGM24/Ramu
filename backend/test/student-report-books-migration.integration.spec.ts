@@ -6,6 +6,7 @@ import { Pool } from "pg";
 import { describe, expect, it } from "vitest";
 import { AuthService } from "../src/auth/auth.service";
 import { ReportResponsesController } from "../src/reports/report-responses.controller";
+import { ReportsController } from "../src/reports/reports.controller";
 
 config({ path: resolve(process.cwd(), ".env") });
 
@@ -170,10 +171,26 @@ describe.skipIf(process.env.DATABASE_TENANT_INTEGRATION_TEST !== "1")(
         await client.query("RESET ROLE");
         await client.query("SELECT set_config('app.school_id',$1,true)", [school]);
         await client.query("INSERT INTO parent_report_sessions(report_version_id,token_hash,expires_at) VALUES($1,$2,now()+interval '30 minutes')", [versions[0], digest("legacy-session")]);
+        await client.query("UPDATE reports SET status='DRAFT' WHERE id=$1 AND school_id=$2", [reports.rows[0].id, school]);
+        await client.query(`SET LOCAL ROLE ${runtimeRole}`);
+        const reportController = new ReportsController(new AuthService({} as never), { transaction: async (fn: (c: typeof client) => Promise<unknown>, selectedSchool: string) => { await client.query("SELECT set_config('app.school_id',$1,true)", [selectedSchool]); return fn(client); } } as never, {} as never, {} as never);
+        for (const role of ["TEACHER", "SCHOOL_ADMIN", "PRINCIPAL"]) {
+          expect(await reportController.publishedVersion(staff(role), reports.rows[0].id)).toMatchObject({ id: versions[0], current_status: "DRAFT", snapshot: { studentId: student } });
+          expect(await responseController.detail(staff(role), reports.rows[0].id)).toMatchObject({ content: "Pesan diperbarui" });
+        }
+        expect((await client.query<{ version: unknown }>("SELECT get_student_book_version($1,$2) AS version", [digest("session-one"), versions[0]])).rows[0].version).toMatchObject({ snapshot: { studentId: student } });
+        await expect(reportController.publishedVersion(staff("TEACHER", randomUUID()), reports.rows[0].id)).rejects.toThrow();
+        expect(await reportController.publishedVersion(staff("SCHOOL_ADMIN", user, otherSchool), reports.rows[0].id)).toBeNull();
+        await client.query("RESET ROLE");
+        await client.query("SELECT set_config('app.school_id',$1,true)", [school]);
+        await client.query("UPDATE reports SET status='PUBLISHED' WHERE id=$1 AND school_id=$2", [reports.rows[0].id, school]);
         const correction = await client.query<{ id: string }>(
           "INSERT INTO report_versions(school_id,report_id,version_number,snapshot,published_by) VALUES($1,$2,2,$3,$4) RETURNING id", [school, reports.rows[0].id, { studentId: student, corrected: true }, user],
         );
         await client.query(`SET LOCAL ROLE ${runtimeRole}`);
+        expect(await reportController.publishedVersion(staff("TEACHER"), reports.rows[0].id)).toMatchObject({ id: correction.rows[0].id, current_status: "PUBLISHED", snapshot: { corrected: true } });
+        expect(await responseController.detail(staff("TEACHER"), reports.rows[0].id)).toMatchObject({ content: "Pesan diperbarui" });
+        expect((await client.query<{ response: unknown }>("SELECT student_book_response($1,$2,$3) AS response", [digest("session-one"), secondVersion, null])).rows[0].response).toMatchObject({ content: "Semester kedua" });
         const updatedBook = await client.query<{ book: { reports: Array<{ id: string; version?: number }> } }>("SELECT get_student_report_book($1) AS book", [digest("session-one")]);
         expect(updatedBook.rows[0].book.reports).toHaveLength(2);
         expect(updatedBook.rows[0].book.reports).toContainEqual(expect.objectContaining({ id: correction.rows[0].id }));

@@ -78,7 +78,7 @@ export class ReportDeliveriesController {
         [actor.schoolId, row.version_id, input.guardianContactId, row.phone],
       )).rows[0];
       await this.audit.record({ schoolId: actor.schoolId, actorUserId: actor.userId, action: "report_book.whatsapp_opened", entityType: "report_delivery", entityId: delivery.id }, client);
-      const message = [`Assalamu'alaikum Bapak/Ibu ${row.guardian_name},`, `Buku raport ${row.student_name} dari ${row.school_name} tersedia.`, "", `Halaman raport: ${origin}/raport`, `Nomor induk: ${row.student_number}`, `Token akses: ${input.token}`, "", "Simpan informasi ini untuk membuka buku raport."].join("\n");
+      const message = [`Assalamu'alaikum Bapak/Ibu ${row.guardian_name},`, "", `Berikut buku raport ${row.student_name} dari ${row.school_name}:`, "", `Halaman raport: ${origin}/raport`, `Nomor induk: ${row.student_number}`, `Token akses: ${input.token}`, "", "Simpan informasi ini untuk membuka buku raport."].join("\n");
       return { whatsAppUrl: `https://wa.me/${phone}?text=${encodeURIComponent(message)}` };
     }, actor.schoolId);
   }

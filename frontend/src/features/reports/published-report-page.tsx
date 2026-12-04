@@ -6,6 +6,8 @@ import { FileWarning } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { LoadingState } from "@/components/shared/loading-state";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { api, API_URL } from "@/lib/api";
 import { authSessionQueryOptions } from "@/features/auth/session";
 import { StartReportCorrectionAction } from "./components/start-report-correction-action";
@@ -69,6 +71,15 @@ export function PublishedReportPage({
 		queryFn: () => api<PublishedVersion | null>(`/reports/${id}/published-version`),
 	});
 	if (query.isLoading) return <LoadingState label="Memuat raport terbit..." />;
+	if (query.isError)
+		return (
+			<Card className="max-w-xl">
+				<p role="alert">Raport terbit belum dapat dimuat.</p>
+				<Button variant="secondary" className="mt-3" onClick={() => void query.refetch()}>
+					Coba lagi
+				</Button>
+			</Card>
+		);
 	if (!query.data)
 		return (
 			<EmptyState
@@ -154,15 +165,15 @@ export function PublishedReportPage({
 						{snapshot.student?.student_number || "-"} · {snapshot.semester?.name ?? "-"}
 					</p>
 					<p className="mt-1 text-sm">
-						{snapshot.school?.group_terminology === "KELAS" ? "Kelas" : "Kelompok"}:{" "}
-						{snapshot.student?.class_name || "-"} · Tahun ajaran:{" "}
-						{snapshot.semester?.academic_year_name || "-"}
+						{snapshot.school?.group_terminology === "KELAS" ? "Kelas" : "Kelompok"}
+						{snapshot.student?.age_min != null && snapshot.student.age_max != null
+							? "/Usia"
+							: ""}: {snapshot.student?.class_name || "-"}
+						{snapshot.student?.age_min != null && snapshot.student.age_max != null
+							? ` / ${snapshot.student.age_min}–${snapshot.student.age_max} tahun`
+							: ""}{" "}
+						· Tahun ajaran: {snapshot.semester?.academic_year_name || "-"}
 					</p>
-					{snapshot.student?.age_min != null && snapshot.student.age_max != null ? (
-						<p className="mt-1 text-sm">
-							Rentang usia: {snapshot.student.age_min}–{snapshot.student.age_max} tahun
-						</p>
-					) : null}
 					<ReportGuardians guardians={snapshot.guardians} />
 				</header>
 				<ReportScaleLegend />

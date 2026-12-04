@@ -22,6 +22,8 @@ type Data = {
 		student_name: string;
 		student_number?: string | null;
 		semester_name: string;
+		class_name?: string | null;
+		group_terminology?: "KELAS" | "KELOMPOK";
 		age_min?: number | null;
 		age_max?: number | null;
 	};
@@ -133,11 +135,14 @@ function ReportPreviewContent({ id }: { id: string }) {
 						Nama: <b>{data.report.student_name}</b> · Nomor induk:{" "}
 						{data.report.student_number || "-"} · {data.report.semester_name}
 					</p>
-					{data.report.age_min != null && data.report.age_max != null ? (
-						<p className="mt-1 text-sm">
-							Rentang usia: {data.report.age_min}–{data.report.age_max} tahun
-						</p>
-					) : null}
+					<p className="mt-1 text-sm">
+						{data.report.group_terminology === "KELAS" ? "Kelas" : "Kelompok"}
+						{data.report.age_min != null && data.report.age_max != null ? "/Usia" : ""}:{" "}
+						{data.report.class_name || "-"}
+						{data.report.age_min != null && data.report.age_max != null
+							? ` / ${data.report.age_min}–${data.report.age_max} tahun`
+							: ""}
+					</p>
 					<ReportGuardians guardians={data.guardians} />
 				</header>
 				<ReportScaleLegend />

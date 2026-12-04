@@ -74,7 +74,9 @@ describe("ReportDeliveriesController", () => {
     });
     expect(result.whatsAppUrl).toContain("https://wa.me/6281234567890?");
     const message = decodeURIComponent(result.whatsAppUrl);
+    expect(message).toContain("Assalamu'alaikum Bapak/Ibu Ibu Alya,\n\nBerikut buku raport Alya dari TK Ceria:");
     expect(message).toContain("/raport");
+    expect(message).toContain("Nomor induk: 123");
     expect(message).toContain(token);
     expect(queries.some((entry) => entry.sql.includes("assignment.school_id=$3"))).toBe(true);
     expect(queries.some((entry) => entry.sql.includes("INSERT INTO report_access"))).toBe(false);
