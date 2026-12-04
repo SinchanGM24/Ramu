@@ -57,11 +57,20 @@ export function useAcademicPage() {
 	}
 	function submitClass(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
+		const form = new FormData(event.currentTarget);
+		const min = String(form.get("ageMin") ?? "");
+		const max = String(form.get("ageMax") ?? "");
+		if ((min === "") !== (max === "") || (min !== "" && Number(min) > Number(max))) {
+			setError("Isi kedua batas rentang usia dengan urutan yang sesuai.");
+			return;
+		}
 		if (years.activeYear)
 			void request(
 				"/academic/class-periods",
 				{
-					name: new FormData(event.currentTarget).get("name"),
+					name: form.get("name"),
+					ageMin: min === "" ? null : Number(min),
+					ageMax: max === "" ? null : Number(max),
 					academicYearId: years.activeYear.id,
 				},
 				["academic", "class-periods", years.activeYear.id],

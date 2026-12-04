@@ -67,6 +67,11 @@ export function ClassTable({
 											<p className="truncate" title={period.name}>
 												{period.name}
 											</p>
+											{period.age_min != null && period.age_max != null ? (
+												<p className="mt-1 text-xs font-normal text-slate-600">
+													Usia {period.age_min}–{period.age_max} tahun
+												</p>
+											) : null}
 										</td>
 										<td className="px-4 py-4 text-[#637065]">
 											<p className="truncate" title={period.teacher_names || undefined}>
@@ -111,6 +116,11 @@ export function ClassTable({
 									<div className="flex items-start justify-between gap-3">
 										<div className="min-w-0">
 											<h3 className="font-semibold text-brand-950">{period.name}</h3>
+											{period.age_min != null && period.age_max != null ? (
+												<p className="mt-1 text-xs text-slate-600">
+													Usia {period.age_min}–{period.age_max} tahun
+												</p>
+											) : null}
 											<p className="mt-1 text-xs leading-5 text-[#637065]">
 												{period.teacher_names || "Belum ada guru ditugaskan"}
 											</p>

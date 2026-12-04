@@ -26,7 +26,12 @@ const items: WorkflowItem[] = [
 	{
 		href: "/app/reports/publication",
 		label: "Publikasi & kirim",
-		roles: ["SCHOOL_ADMIN", "TEACHER"],
+		roles: ["SCHOOL_ADMIN", "TEACHER", "PRINCIPAL"],
+	},
+	{
+		href: "/app/reports/responses",
+		label: "Tanggapan wali",
+		roles: ["SCHOOL_ADMIN", "TEACHER", "PRINCIPAL"],
 	},
 ];
 
@@ -36,7 +41,8 @@ function isActive(pathname: string, href: string) {
 			pathname === href ||
 			(/^\/app\/reports\/[^/]+$/.test(pathname) &&
 				!pathname.includes("/publication") &&
-				!pathname.includes("/review"))
+				!pathname.includes("/review") &&
+				!pathname.includes("/responses"))
 		);
 	}
 	if (href === "/app/reports/publication") {

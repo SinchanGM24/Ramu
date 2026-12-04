@@ -11,6 +11,8 @@ export type ClassPeriod = {
 	name: string;
 	class_group_id: string;
 	is_active: boolean;
+	age_min?: number | null;
+	age_max?: number | null;
 	academic_year_name?: string;
 	teacher_names?: string | null;
 	student_count?: number;

@@ -18,7 +18,13 @@ import { PublishedReportPage } from "./published-report-page";
 import { getReportReturnTarget } from "./utils/report-navigation";
 
 type Data = {
-	report: { student_name: string; student_number?: string | null; semester_name: string };
+	report: {
+		student_name: string;
+		student_number?: string | null;
+		semester_name: string;
+		age_min?: number | null;
+		age_max?: number | null;
+	};
 	areas: { id: string; name: string; narrative?: string | null }[];
 	assessments: {
 		area_id: string;
@@ -127,6 +133,11 @@ function ReportPreviewContent({ id }: { id: string }) {
 						Nama: <b>{data.report.student_name}</b> · Nomor induk:{" "}
 						{data.report.student_number || "-"} · {data.report.semester_name}
 					</p>
+					{data.report.age_min != null && data.report.age_max != null ? (
+						<p className="mt-1 text-sm">
+							Rentang usia: {data.report.age_min}–{data.report.age_max} tahun
+						</p>
+					) : null}
 					<ReportGuardians guardians={data.guardians} />
 				</header>
 				<ReportScaleLegend />

@@ -124,7 +124,7 @@ export class ReportsController implements OnModuleInit {
     @Query("deliveryFilter") deliveryFilter = "ALL",
     @Query("classGroupId") classGroupId?: string,
   ) {
-    const actor = this.auth.require(request, ["SCHOOL_ADMIN", "TEACHER"]);
+    const actor = this.auth.require(request, ["SCHOOL_ADMIN", "TEACHER", "PRINCIPAL"]);
     const input = progressQuery.parse({
       page,
       limit,
@@ -133,6 +133,8 @@ export class ReportsController implements OnModuleInit {
       deliveryFilter,
       classGroupId,
     });
+    if (actor.role === "PRINCIPAL" && input.view !== "PUBLICATION")
+      throw new ForbiddenException("Akses ditolak");
     return this.db.transaction(async (client) => {
       await assertTeacherActiveSemester(client, actor, semesterId);
       const result = (
@@ -592,7 +594,7 @@ export class ReportsController implements OnModuleInit {
     const preparation = await this.db.transaction(async (client) => {
       const report = (
         await client.query<any>(
-          `SELECT r.*,school.name AS school_name,school.address AS school_address,school.logo_storage_key AS school_logo_storage_key,school.group_terminology,s.name AS student_name,s.nickname,s.student_number,s.birth_date,s.birth_place,s.gender,s.religion,s.child_order,s.address,grouping.name AS class_name,sem.name AS semester_name,ay.name AS academic_year_name FROM reports r JOIN schools school ON school.id=r.school_id JOIN students s ON s.id=r.student_id LEFT JOIN student_enrollments enrollment ON enrollment.id=r.student_enrollment_id LEFT JOIN class_periods period ON period.id=enrollment.class_period_id LEFT JOIN class_groups grouping ON grouping.id=period.class_group_id JOIN semesters sem ON sem.id=r.semester_id JOIN academic_years ay ON ay.id=sem.academic_year_id WHERE r.id=$1 AND r.school_id=$2 FOR UPDATE OF r`,
+          `SELECT r.*,school.name AS school_name,school.address AS school_address,school.logo_storage_key AS school_logo_storage_key,school.group_terminology,s.name AS student_name,s.nickname,s.student_number,s.birth_date,s.birth_place,s.gender,s.religion,s.child_order,s.address,grouping.name AS class_name,grouping.age_min,grouping.age_max,sem.name AS semester_name,ay.name AS academic_year_name FROM reports r JOIN schools school ON school.id=r.school_id JOIN students s ON s.id=r.student_id LEFT JOIN student_enrollments enrollment ON enrollment.id=r.student_enrollment_id LEFT JOIN class_periods period ON period.id=enrollment.class_period_id LEFT JOIN class_groups grouping ON grouping.id=period.class_group_id JOIN semesters sem ON sem.id=r.semester_id JOIN academic_years ay ON ay.id=sem.academic_year_id WHERE r.id=$1 AND r.school_id=$2 FOR UPDATE OF r`,
           [id, actor.schoolId],
         )
       ).rows[0];
@@ -708,6 +710,8 @@ export class ReportsController implements OnModuleInit {
           child_order: report.child_order,
           address: report.address,
           class_name: report.class_name,
+          age_min: report.age_min,
+          age_max: report.age_max,
         },
         semester: {
           name: report.semester_name,
@@ -915,7 +919,7 @@ export class ReportsController implements OnModuleInit {
     return this.db.transaction(async (client) => {
       const report = (
         await client.query(
-          "SELECT r.*,school.name AS school_name,school.address AS school_address,school.logo_storage_key IS NOT NULL AS school_has_logo,s.name AS student_name,s.student_number,grouping.name AS class_name,sem.name AS semester_name,(SELECT log.metadata->>'note' FROM audit_logs log WHERE log.school_id=r.school_id AND log.entity_type='report' AND log.entity_id=r.id AND log.action='report.revision' ORDER BY log.created_at DESC LIMIT 1) AS revision_note FROM reports r JOIN schools school ON school.id=r.school_id JOIN students s ON s.id=r.student_id LEFT JOIN student_enrollments enrollment ON enrollment.id=r.student_enrollment_id LEFT JOIN class_periods period ON period.id=enrollment.class_period_id LEFT JOIN class_groups grouping ON grouping.id=period.class_group_id JOIN semesters sem ON sem.id=r.semester_id WHERE r.id=$1 AND r.school_id=$2",
+          "SELECT r.*,school.name AS school_name,school.address AS school_address,school.logo_storage_key IS NOT NULL AS school_has_logo,s.name AS student_name,s.student_number,grouping.name AS class_name,grouping.age_min,grouping.age_max,sem.name AS semester_name,(SELECT log.metadata->>'note' FROM audit_logs log WHERE log.school_id=r.school_id AND log.entity_type='report' AND log.entity_id=r.id AND log.action='report.revision' ORDER BY log.created_at DESC LIMIT 1) AS revision_note FROM reports r JOIN schools school ON school.id=r.school_id JOIN students s ON s.id=r.student_id LEFT JOIN student_enrollments enrollment ON enrollment.id=r.student_enrollment_id LEFT JOIN class_periods period ON period.id=enrollment.class_period_id LEFT JOIN class_groups grouping ON grouping.id=period.class_group_id JOIN semesters sem ON sem.id=r.semester_id WHERE r.id=$1 AND r.school_id=$2",
           [id, actor.schoolId],
         )
       ).rows[0];

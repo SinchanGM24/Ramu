@@ -40,5 +40,5 @@ export type ParentReport = {
 };
 export type ParentBook = {
 	studentName: string;
-	reports: { id: string; semester: string; academicYear: string; version: number }[];
+	reports: { id: string; semester: string; academicYear: string }[];
 };

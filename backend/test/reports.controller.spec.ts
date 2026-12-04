@@ -52,6 +52,8 @@ function publicationPreparationClient(
               semester_id: "semester-1",
               student_enrollment_id: "enrollment-1",
               school_name: "TK Contoh Ceria",
+              age_min: 4,
+              age_max: 5,
             },
           ],
         };
@@ -220,6 +222,25 @@ describe("ReportsController", () => {
     ]);
   });
 
+  it("allows the principal to read the school's publication list but not the editor progress list", async () => {
+    const queries: Array<{ sql: string; values: unknown[] }> = [];
+    const client = { query: async (sql: string, values: unknown[]) => {
+      queries.push({ sql, values });
+      return { rows: [{ items: [], total: 0, summary: {} }] };
+    } };
+    const db = { transaction: async (callback: (client: typeof client) => unknown, schoolId: string) => {
+      expect(schoolId).toBe("school-1"); return callback(client);
+    } };
+    const controller = new ReportsController(new AuthService({} as never), db as never, {} as never, {} as never);
+    await expect(controller.progress(principalRequest, "semester-1", "1", "10", "", "PUBLICATION")).resolves.toMatchObject({ items: [], total: 0 });
+    expect(queries[0].values[3]).toBe("school-1");
+    expect(queries[0].values[4]).toBe("PUBLICATION");
+    expect(queries[0].sql).toContain("enrollment.school_id=$4");
+    await expect(controller.progress(principalRequest, "semester-1", "1", "10", "", "EDITOR")).rejects.toThrow("Akses ditolak");
+    await expect(controller.progress(principalRequest, "semester-1")).rejects.toThrow("Akses ditolak");
+    expect(queries).toHaveLength(1);
+  });
+
   it("returns current report status with the immutable published version", async () => {
     const queries: Array<{ sql: string; values: unknown[] }> = [];
     const client = {
@@ -375,6 +396,7 @@ describe("ReportsController", () => {
     expect(snapshot.extracurricular).toEqual([{ activity_name: "Menari", grade: "A" }]);
     expect(snapshot.portfolio).toEqual([{ original_filename: "karya.jpg", caption: "Karya" }]);
     expect(snapshot.guardians).toEqual([{ name: "Ibu Sari", relationship: "Ibu" }]);
+    expect(snapshot.student).toMatchObject({ age_min: 4, age_max: 5 });
     expect(queries.find(({ sql }) => sql.includes("FROM guardian_contacts WHERE"))?.values).toEqual(["student-1", "school-1"]);
     expect(queries.find(({ sql }) => sql.includes("FROM extracurricular_records WHERE"))?.values).toEqual(["school-1", "student-1", "semester-1"]);
     expect(queries.find(({ sql }) => sql.includes("FROM portfolio_items WHERE"))?.values).toEqual(["school-1", "report-1"]);

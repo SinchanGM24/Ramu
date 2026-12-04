@@ -10,6 +10,7 @@ import { ReportExtracurricularController } from "./report-extracurricular.contro
 import { ReportPortfolioController } from "./report-portfolio.controller";
 import { ReportWorkflowController } from "./report-workflow.controller";
 import { ReportWorkspaceController } from "./report-workspace.controller";
+import { ReportResponsesController } from "./report-responses.controller";
 import { ParentController } from "../parent/parent.controller";
 import { ReportPublicationJobsService } from "./report-publication-jobs.service";
 import { InternalMaintenanceController } from "../common/internal-maintenance.controller";
@@ -25,6 +26,7 @@ import { InternalMaintenanceController } from "../common/internal-maintenance.co
     ReportPortfolioController,
     ReportWorkflowController,
     ReportWorkspaceController,
+    ReportResponsesController,
     ParentController,
     InternalMaintenanceController,
   ],

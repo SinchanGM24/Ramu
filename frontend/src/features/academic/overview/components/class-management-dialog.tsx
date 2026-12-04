@@ -12,6 +12,7 @@ import { api } from "@/lib/api";
 import { authSessionQueryOptions } from "@/features/auth/session";
 import type { ClassPeriod, StaffMember, TeacherAssignment } from "../types";
 import { ClassNameEditor } from "./class-name-editor";
+import { ClassAgeEditor } from "./class-age-editor";
 
 const inputClass =
 	"w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100";
@@ -153,7 +154,14 @@ export function ClassManagementDialog({
 					</p>
 				</div>
 				{session.data?.role === "SCHOOL_ADMIN" ? (
-					<ClassNameEditor groupId={period.class_group_id} name={name} onRenamed={setName} />
+					<>
+						<ClassNameEditor groupId={period.class_group_id} name={name} onRenamed={setName} />
+						<ClassAgeEditor
+							groupId={period.class_group_id}
+							ageMin={period.age_min}
+							ageMax={period.age_max}
+						/>
+					</>
 				) : null}
 
 				<div className="mt-4 flex items-center justify-between rounded-xl border border-slate-200 px-3 py-3">

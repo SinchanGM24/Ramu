@@ -17,6 +17,7 @@ import type {
 
 type PublicationReportListProps = {
 	canPublish: boolean;
+	canDeliver: boolean;
 	batchPending: boolean;
 	batchProgress?: { completed: number; total: number } | null;
 	counts: { approved: number; correction: number; published: number; waitingReview: number };
@@ -97,6 +98,7 @@ const deliveryLegend = [
 
 export function PublicationReportList({
 	canPublish,
+	canDeliver,
 	batchPending,
 	batchProgress,
 	counts,
@@ -216,6 +218,7 @@ export function PublicationReportList({
 									<td className="px-5 py-4 text-right sm:px-6">
 										<PublicationAction
 											canPublish={canPublish}
+											canDeliver={canDeliver}
 											pending={pending}
 											report={report}
 											onPublish={onPublish}
@@ -256,6 +259,7 @@ export function PublicationReportList({
 								</div>
 								<PublicationAction
 									canPublish={canPublish}
+									canDeliver={canDeliver}
 									mobile
 									pending={pending}
 									report={report}
@@ -377,12 +381,14 @@ function DeliveryStatusBadge({
 
 function PublicationAction({
 	canPublish,
+	canDeliver,
 	mobile = false,
 	pending,
 	report,
 	onPublish,
 }: {
 	canPublish: boolean;
+	canDeliver: boolean;
 	mobile?: boolean;
 	pending: boolean;
 	report: PublicationReport;
@@ -405,11 +411,26 @@ function PublicationAction({
 
 	if (report.status === "PUBLISHED") {
 		return (
-			<Link href={`/app/reports/${report.report_id}/deliveries?from=publication`}>
-				<Button variant="secondary" className={mobile ? "w-full" : undefined}>
-					Kirim ke wali
-				</Button>
-			</Link>
+			<div className={`flex gap-2 ${mobile ? "flex-col" : "flex-col items-end"}`}>
+				<Link
+					href={`/app/reports/${report.report_id}/published?from=publication`}
+					className={mobile ? "w-full" : undefined}
+				>
+					<Button variant="secondary" className={mobile ? "w-full" : undefined}>
+						Lihat raport
+					</Button>
+				</Link>
+				{canDeliver ? (
+					<Link
+						href={`/app/reports/${report.report_id}/deliveries?from=publication`}
+						className={mobile ? "w-full" : undefined}
+					>
+						<Button variant="secondary" className={mobile ? "w-full" : undefined}>
+							Kirim ke wali
+						</Button>
+					</Link>
+				) : null}
+			</div>
 		);
 	}
 

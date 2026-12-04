@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ParentBookAccessForm } from "./components/parent-book-access-form";
 import { ParentBookReportList } from "./components/parent-book-report-list";
 import { ParentReportContent } from "./components/parent-report-content";
+import { ParentResponseForm } from "./components/parent-response-form";
 import { downloadReportPdf } from "./utils/download-report-pdf";
 import type { ParentBook, ParentReport } from "./types";
 
@@ -30,7 +31,9 @@ export function ParentBookPage() {
 
 	async function handleReportError(message: string) {
 		try {
-			await api<ParentBook>("/parent/book");
+			setBook(await api<ParentBook>("/parent/book"));
+			setReport(undefined);
+			setSelectedId("");
 			setError(message);
 		} catch (reason) {
 			if (reason instanceof ApiError && reason.status === 401) {
@@ -89,11 +92,22 @@ export function ParentBookPage() {
 		}
 	}
 
+	async function returnToBook() {
+		setReport(undefined);
+		setSelectedId("");
+		try {
+			setBook(await api<ParentBook>("/parent/book"));
+			setError("");
+		} catch {
+			await handleReportError("Buku raport belum dapat dimuat. Silakan coba lagi.");
+		}
+	}
+
 	if (report)
 		return (
 			<>
 				<div className="mx-auto max-w-5xl p-4 print:hidden">
-					<Button variant="secondary" onClick={() => setReport(undefined)}>
+					<Button variant="secondary" onClick={() => void returnToBook()}>
 						Kembali ke buku raport
 					</Button>
 				</div>
@@ -107,6 +121,7 @@ export function ParentBookPage() {
 							: undefined
 					}
 				/>
+				<ParentResponseForm key={selectedId} versionId={selectedId} />
 			</>
 		);
 	return (
