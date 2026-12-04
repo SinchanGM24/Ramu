@@ -1,4 +1,4 @@
-import { PublishedReportPage } from "@/features/reports/published-report-page";
+import { PublishedReportRoute } from "@/features/reports/published-report-route";
 
 export function generateStaticParams() {
 	return [{ id: "demo-report" }];
@@ -6,5 +6,5 @@ export function generateStaticParams() {
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
 	const { id } = await params;
-	return <PublishedReportPage id={id} />;
+	return <PublishedReportRoute id={id} />;
 }

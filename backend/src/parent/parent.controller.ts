@@ -5,6 +5,7 @@ import {
   NotFoundException,
   Param,
   Post,
+  Put,
   Req,
   Res,
   UnauthorizedException,
@@ -85,6 +86,28 @@ export class ParentController {
     reply.header("Content-Type", "application/pdf");
     reply.header("Content-Disposition", "attachment; filename=raport-anak.pdf");
     return reply.send(await this.pdf.readPublishedReport(key));
+  }
+
+  @Get("book/versions/:id/response")
+  async bookResponse(@Req() request: FastifyRequest, @Param("id") id: string) {
+    return this.readOrSaveResponse(request, id, null);
+  }
+
+  @Put("book/versions/:id/response")
+  async saveBookResponse(@Req() request: FastifyRequest, @Param("id") id: string, @Body() body: unknown) {
+    const input = z.object({ content: z.string().trim().min(1, "Tanggapan wajib diisi.").max(5000, "Tanggapan maksimal 5000 karakter.") }).parse(body);
+    return this.readOrSaveResponse(request, id, input.content);
+  }
+
+  private async readOrSaveResponse(request: FastifyRequest, id: string, content: string | null) {
+    const raw = request.cookies?.[bookSessionCookieName];
+    if (!raw) throw new UnauthorizedException("Sesi buku raport tidak berlaku.");
+    const result = await this.db.query<{ response: unknown }>(
+      "SELECT public.student_book_response($1,$2,$3) AS response",
+      [hash(raw), z.string().guid().parse(id), content],
+    );
+    if (!result.rows[0]?.response) throw new NotFoundException("Raport tidak ditemukan.");
+    return result.rows[0].response;
   }
 
   @Get("book/versions/:id/logo")

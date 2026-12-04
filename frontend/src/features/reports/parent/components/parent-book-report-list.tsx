@@ -26,7 +26,6 @@ export function ParentBookReportList({
 							<span className="font-semibold">
 								{item.academicYear} · {item.semester}
 							</span>
-							<span className="ml-2 text-sm text-[#637065]">Versi {item.version}</span>
 						</button>
 					))
 				) : (

@@ -23,15 +23,19 @@ const activeAcademicContextSchema = z.object({ semesterId: z.string().guid() });
 const classPeriodSchema = z.object({
   name: z.string().trim().min(2).max(100),
   academicYearId: z.string().guid(),
-});
+  ageMin: z.number().int().min(0).max(18).nullable().optional(),
+  ageMax: z.number().int().min(0).max(18).nullable().optional(),
+}).refine((v) => (v.ageMin == null && v.ageMax == null) || (v.ageMin != null && v.ageMax != null && v.ageMin <= v.ageMax), "Rentang usia tidak valid.");
 const classGroupSchema = z.object({
   name: z.string().trim().min(2).max(100),
   isActive: z.boolean().optional(),
+  ageMin: z.number().int().min(0).max(18).nullable().optional(),
+  ageMax: z.number().int().min(0).max(18).nullable().optional(),
 });
 const classGroupUpdateSchema = classGroupSchema.partial().refine(
-  (input) => input.name !== undefined || input.isActive !== undefined,
+  (input) => input.name !== undefined || input.isActive !== undefined || input.ageMin !== undefined || input.ageMax !== undefined,
   "Pilih data yang ingin diubah.",
-);
+).refine((v) => (v.ageMin === undefined && v.ageMax === undefined) || (v.ageMin === null && v.ageMax === null) || (v.ageMin != null && v.ageMax != null && v.ageMin <= v.ageMax), "Rentang usia tidak valid.");
 const enrollmentSchema = z.object({
   studentId: z.string().guid(),
   academicYearId: z.string().guid(),
@@ -268,7 +272,7 @@ export class AcademicController {
       const result =
         actor.role === "TEACHER"
           ? await c.query(
-              `SELECT DISTINCT grouping.id,grouping.name,grouping.is_active,grouping.created_at
+          `SELECT DISTINCT grouping.id,grouping.name,grouping.is_active,grouping.age_min,grouping.age_max,grouping.created_at
             FROM class_groups grouping
             JOIN class_periods period ON period.class_group_id=grouping.id AND period.school_id=grouping.school_id
             JOIN academic_years year ON year.id=period.academic_year_id AND year.school_id=grouping.school_id AND year.is_active
@@ -278,7 +282,7 @@ export class AcademicController {
               [actor.schoolId, actor.userId],
             )
           : await c.query(
-              `SELECT id,name,is_active,created_at FROM class_groups WHERE school_id=$1 ${activeOnly === "true" ? "AND is_active" : ""} ORDER BY name`,
+              `SELECT id,name,is_active,age_min,age_max,created_at FROM class_groups WHERE school_id=$1 ${activeOnly === "true" ? "AND is_active" : ""} ORDER BY name`,
               [actor.schoolId],
             );
       return result.rows;
@@ -289,12 +293,12 @@ export class AcademicController {
     @Body() body: unknown,
   ) {
     const actor = this.auth.require(request, ["SCHOOL_ADMIN"]);
-    const input = classGroupSchema.parse(body);
+    const input = classGroupSchema.refine((v) => (v.ageMin == null && v.ageMax == null) || (v.ageMin != null && v.ageMax != null && v.ageMin <= v.ageMax), "Rentang usia tidak valid.").parse(body);
     return this.db.transaction(async (c) => {
       const group = (
         await c.query(
-          "INSERT INTO class_groups(school_id,name,is_active) VALUES($1,$2,$3) RETURNING *",
-          [actor.schoolId, input.name, input.isActive ?? true],
+          "INSERT INTO class_groups(school_id,name,is_active,age_min,age_max) VALUES($1,$2,$3,$4,$5) RETURNING *",
+          [actor.schoolId, input.name, input.isActive ?? true, input.ageMin ?? null, input.ageMax ?? null],
         )
       ).rows[0];
       await this.audit.record(
@@ -321,8 +325,8 @@ export class AcademicController {
       return await this.db.transaction(async (c) => {
         const group = (
           await c.query(
-            "UPDATE class_groups SET name=COALESCE($3,name),is_active=COALESCE($4,is_active) WHERE id=$1 AND school_id=$2 RETURNING *",
-            [id, actor.schoolId, input.name ?? null, input.isActive ?? null],
+            "UPDATE class_groups SET name=COALESCE($3,name),is_active=COALESCE($4,is_active),age_min=CASE WHEN $5 THEN $6 ELSE age_min END,age_max=CASE WHEN $5 THEN $7 ELSE age_max END WHERE id=$1 AND school_id=$2 RETURNING *",
+            [id, actor.schoolId, input.name ?? null, input.isActive ?? null, input.ageMin !== undefined, input.ageMin ?? null, input.ageMax ?? null],
           )
         ).rows[0];
         if (!group) throw new NotFoundException("Kelas tidak ditemukan.");
@@ -388,7 +392,7 @@ export class AcademicController {
       async (c) =>
         (
           await c.query(
-            `SELECT period.id,grouping.id AS class_group_id,grouping.name,grouping.is_active,period.academic_year_id,year.name AS academic_year_name,string_agg(DISTINCT teacher.name, ', ' ORDER BY teacher.name) FILTER (WHERE assignment.ended_at IS NULL) AS teacher_names,COUNT(DISTINCT enrollment.student_id) FILTER (WHERE enrollment.status='ACTIVE')::int AS student_count FROM class_periods period JOIN class_groups grouping ON grouping.id=period.class_group_id JOIN academic_years year ON year.id=period.academic_year_id LEFT JOIN teacher_class_assignments assignment ON assignment.class_period_id=period.id AND assignment.ended_at IS NULL LEFT JOIN users teacher ON teacher.id=assignment.teacher_user_id LEFT JOIN student_enrollments enrollment ON enrollment.class_period_id=period.id WHERE ($1::uuid IS NULL OR period.academic_year_id=$1) GROUP BY period.id,grouping.id,year.id ORDER BY grouping.name`,
+            `SELECT period.id,grouping.id AS class_group_id,grouping.name,grouping.is_active,grouping.age_min,grouping.age_max,period.academic_year_id,year.name AS academic_year_name,string_agg(DISTINCT teacher.name, ', ' ORDER BY teacher.name) FILTER (WHERE assignment.ended_at IS NULL) AS teacher_names,COUNT(DISTINCT enrollment.student_id) FILTER (WHERE enrollment.status='ACTIVE')::int AS student_count FROM class_periods period JOIN class_groups grouping ON grouping.id=period.class_group_id JOIN academic_years year ON year.id=period.academic_year_id LEFT JOIN teacher_class_assignments assignment ON assignment.class_period_id=period.id AND assignment.ended_at IS NULL LEFT JOIN users teacher ON teacher.id=assignment.teacher_user_id LEFT JOIN student_enrollments enrollment ON enrollment.class_period_id=period.id WHERE ($1::uuid IS NULL OR period.academic_year_id=$1) GROUP BY period.id,grouping.id,year.id ORDER BY grouping.name`,
             [academicYearId ?? null],
           )
         ).rows,
@@ -437,15 +441,15 @@ export class AcademicController {
     const input = classPeriodSchema.parse(body);
     try {
       return await this.db.transaction(async (c) => {
-        const year = await c.query("SELECT 1 FROM academic_years WHERE id=$1", [
-          input.academicYearId,
+        const year = await c.query("SELECT 1 FROM academic_years WHERE id=$1 AND school_id=$2", [
+          input.academicYearId, actor.schoolId,
         ]);
         if (!year.rowCount)
           throw new NotFoundException("Tahun ajaran tidak ditemukan.");
         const group = (
           await c.query(
-            "INSERT INTO class_groups(school_id,name) VALUES($1,$2) ON CONFLICT(school_id,name) DO UPDATE SET name=EXCLUDED.name RETURNING id",
-            [actor.schoolId, input.name],
+            "INSERT INTO class_groups(school_id,name,age_min,age_max) VALUES($1,$2,$3,$4) ON CONFLICT(school_id,name) DO UPDATE SET age_min=COALESCE(EXCLUDED.age_min,class_groups.age_min),age_max=COALESCE(EXCLUDED.age_max,class_groups.age_max) RETURNING id",
+            [actor.schoolId, input.name, input.ageMin ?? null, input.ageMax ?? null],
           )
         ).rows[0];
         const period = (

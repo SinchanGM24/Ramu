@@ -127,6 +127,7 @@ export function useReportPublication() {
 
 	return {
 		canPublish: session.data?.role === "SCHOOL_ADMIN",
+		canDeliver: session.data?.role === "SCHOOL_ADMIN" || session.data?.role === "TEACHER",
 		batchProgress,
 		batchPending,
 		counts,

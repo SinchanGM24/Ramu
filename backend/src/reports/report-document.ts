@@ -1,7 +1,7 @@
 /** Shared, self-contained report document used by the guardian view and PDF renderer. */
 export type ReportDocumentData = {
   school?: { name?: string | null; group_terminology?: "KELAS" | "KELOMPOK" };
-  student?: { name?: string | null; nickname?: string | null; student_number?: string | null; class_name?: string | null; birth_date?: string | null; birth_place?: string | null; gender?: string | null; religion?: string | null; child_order?: number | null; address?: string | null };
+  student?: { name?: string | null; nickname?: string | null; student_number?: string | null; class_name?: string | null; age_min?: number | null; age_max?: number | null; birth_date?: string | null; birth_place?: string | null; gender?: string | null; religion?: string | null; child_order?: number | null; address?: string | null };
   semester?: { name?: string | null; academic_year_name?: string | null };
   assessments?: { area_name?: string; sub_area_name?: string; description?: string; code?: string | null }[];
   narratives?: { name?: string; content?: string | null }[];
@@ -40,6 +40,7 @@ export function renderReportDocument(report: ReportDocumentData, logoSrc?: strin
   let birthDate = "-";
   if (student.birth_date && !Number.isNaN(new Date(student.birth_date).getTime())) birthDate = new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeZone: "UTC" }).format(new Date(student.birth_date));
   const identity: [string, string][] = [["Nama anak didik", val(student.name)], ["Nama panggilan", val(student.nickname)], ["Nomor induk", val(student.student_number)], [groupLabel, val(student.class_name)], ["Jenis kelamin", student.gender === "MALE" ? "Laki-laki" : student.gender === "FEMALE" ? "Perempuan" : "-"], ["Tempat, tanggal lahir", student.birth_place ? `${student.birth_place}, ${birthDate}` : birthDate], ["Agama", val(student.religion)], ["Anak ke", val(student.child_order)], ["Alamat", val(student.address)], ...(report.guardians ?? []).filter(g => g.name?.trim()).map((g): [string, string] => [`Nama orang tua/wali${g.relationship?.trim() ? ` (${g.relationship.trim()})` : ""}`, [g.name!.trim(), g.occupation, g.phone].filter(Boolean).join(", ")])];
+  if (student.age_min != null && student.age_max != null) identity.splice(4, 0, ["Rentang usia", `${student.age_min}–${student.age_max} tahun`]);
   const groups = new Map<string, NonNullable<ReportDocumentData["assessments"]>>();
   for (const item of report.assessments ?? []) { const name = item.area_name || "Perkembangan Anak Didik"; groups.set(name, [...(groups.get(name) ?? []), item]); }
   const narratives = new Map((report.narratives ?? []).map(item => [item.name, item.content?.trim()]));

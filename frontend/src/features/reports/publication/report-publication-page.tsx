@@ -55,6 +55,7 @@ export function ReportPublicationPage() {
 			</div>
 			<PublicationReportList
 				canPublish={publication.canPublish}
+				canDeliver={publication.canDeliver}
 				batchPending={publication.publish.isPending || publication.batchPending}
 				batchProgress={publication.batchProgress}
 				counts={publication.counts}

@@ -7,10 +7,12 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { LoadingState } from "@/components/shared/loading-state";
 import { api, API_URL } from "@/lib/api";
+import { authSessionQueryOptions } from "@/features/auth/session";
 import { StartReportCorrectionAction } from "./components/start-report-correction-action";
 import { FormalAssessmentTable } from "./presentation/formal-assessment-table";
 import { ReportScaleLegend } from "./presentation/report-scale-legend";
 import { ReportGuardians } from "./presentation/report-guardians";
+import { ReportResponsePanel } from "./components/report-response-panel";
 
 type SnapshotAssessment = {
 	area_name: string;
@@ -26,7 +28,13 @@ type Snapshot = {
 		logo_storage_key?: string | null;
 		group_terminology?: "KELAS" | "KELOMPOK";
 	};
-	student?: { name?: string; student_number?: string | null; class_name?: string | null };
+	student?: {
+		name?: string;
+		student_number?: string | null;
+		class_name?: string | null;
+		age_min?: number | null;
+		age_max?: number | null;
+	};
 	semester?: { name?: string; academic_year_name?: string };
 	assessments?: SnapshotAssessment[];
 	narratives?: SnapshotNarrative[];
@@ -53,6 +61,7 @@ export function PublishedReportPage({
 	id: string;
 	returnTarget?: { href: string; label: string };
 }) {
+	const session = useQuery(authSessionQueryOptions);
 	const query = useQuery({
 		queryKey: ["published-report", id],
 		queryFn: () => api<PublishedVersion | null>(`/reports/${id}/published-version`),
@@ -94,12 +103,14 @@ export function PublishedReportPage({
 							>
 								{returnTarget.label}
 							</Link>
-							<Link
-								href={`/app/reports/${id}/deliveries`}
-								className="rounded-xl border border-brand-200 bg-brand-50 px-4 py-2 text-sm font-semibold text-brand-700"
-							>
-								Kirim ke wali
-							</Link>
+							{session.data?.role === "SCHOOL_ADMIN" || session.data?.role === "TEACHER" ? (
+								<Link
+									href={`/app/reports/${id}/deliveries`}
+									className="rounded-xl border border-brand-200 bg-brand-50 px-4 py-2 text-sm font-semibold text-brand-700"
+								>
+									Kirim ke wali
+								</Link>
+							) : null}
 							{query.data.current_status === "PUBLISHED" ? (
 								<StartReportCorrectionAction reportId={id} />
 							) : null}
@@ -144,6 +155,11 @@ export function PublishedReportPage({
 						{snapshot.student?.class_name || "-"} · Tahun ajaran:{" "}
 						{snapshot.semester?.academic_year_name || "-"}
 					</p>
+					{snapshot.student?.age_min != null && snapshot.student.age_max != null ? (
+						<p className="mt-1 text-sm">
+							Rentang usia: {snapshot.student.age_min}–{snapshot.student.age_max} tahun
+						</p>
+					) : null}
 					<ReportGuardians guardians={snapshot.guardians} />
 				</header>
 				<ReportScaleLegend />
@@ -180,6 +196,7 @@ export function PublishedReportPage({
 					</section>
 				)}
 			</article>
+			<ReportResponsePanel reportId={id} />
 		</>
 	);
 }

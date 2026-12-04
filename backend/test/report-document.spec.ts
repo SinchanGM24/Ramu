@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { renderReportDocument } from "../src/reports/report-document";
 
 describe("shared report document", () => {
+  it("shows the optional group age range saved in the report snapshot", () => {
+    expect(renderReportDocument({ student: { age_min: 4, age_max: 5 } })).toContain("4–5 tahun");
+    expect(renderReportDocument({ student: {} })).not.toContain("Rentang usia");
+  });
   it("hides empty teacher information and signature placeholders", () => {
     for (const teachers of [undefined, [], [{ name: "  " }], [{ phone: "08123456789" }]]) {
       const html = renderReportDocument({ teachers });

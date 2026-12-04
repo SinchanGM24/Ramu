@@ -20,6 +20,9 @@ export function reportPreviewHref(
 }
 
 export function getReportReturnTarget({ from, reportId, returnTo, studentId }: ReturnTargetInput) {
+	if (from === "responses") {
+		return { href: "/app/reports/responses", label: "Kembali ke tanggapan wali" };
+	}
 	if (from === "review") {
 		return { href: "/app/reports/review", label: "Kembali ke tinjauan" };
 	}
