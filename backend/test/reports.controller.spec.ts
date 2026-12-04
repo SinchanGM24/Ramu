@@ -359,6 +359,28 @@ describe("ReportsController", () => {
     expect(queries.find(({ sql }) => sql.includes("FROM portfolio_items WHERE"))?.values).toEqual(["school-1", "report-1"]);
   });
 
+  it("captures report contributors instead of unrelated class assignments when publishing", async () => {
+    const queries: Array<{ sql: string; values: unknown[] }> = [];
+    const base = publicationPreparationClient(queries);
+    const client = { query: async (sql: string, values: unknown[]) => {
+      if (sql.includes("contributors ON contributors.user_id")) {
+        queries.push({ sql, values });
+        return { rows: [{ id: "teacher-1", name: "Ibu Sari" }, { id: "teacher-2", name: "Pak Budi" }] };
+      }
+      return base.query(sql, values);
+    } };
+    let snapshot: any;
+    const controller = new ReportsController(new AuthService({} as never), { transaction: async (callback: (value: typeof client) => Promise<unknown>) => callback(client) } as never, {} as never, { storePublishedReport: async (input: any) => { snapshot = input.snapshot; throw new Error("test"); } } as never);
+    await expect(controller.publishForActor(schoolAdminRequest.auth, "report-1")).rejects.toThrow();
+    expect(snapshot.teachers).toEqual([{ id: "teacher-1", name: "Ibu Sari" }, { id: "teacher-2", name: "Pak Budi" }]);
+    const query = queries.find(({ sql }) => sql.includes("contributors ON contributors.user_id"));
+    expect(query?.values.slice(0, 4)).toEqual(["school-1", "student-1", "semester-1", "report-1"]);
+    expect(query?.sql).toContain("assessment.school_id=$1 AND assessment.student_id=$2 AND assessment.semester_id=$3");
+    expect(query?.sql).toContain("narrative.school_id=$1 AND narrative.report_id=$4");
+    expect(query?.sql).toContain("membership.school_id=$1 AND membership.role='TEACHER'");
+    expect(query?.sql).not.toContain("teacher_class_assignments");
+  });
+
   it("deletes an uploaded PDF and releases the lock when finalization fails", async () => {
     const queries: Array<{ sql: string; values: unknown[] }> = [];
     const client = publicationPreparationClient(queries, true);

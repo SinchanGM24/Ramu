@@ -655,8 +655,26 @@ export class ReportsController implements OnModuleInit {
       ).rows;
       const teachers = (
         await client.query(
-          "SELECT teacher.id,teacher.name,teacher.phone FROM teacher_class_assignments assignment JOIN users teacher ON teacher.id=assignment.teacher_user_id WHERE assignment.class_period_id=(SELECT class_period_id FROM student_enrollments WHERE id=$1) AND assignment.ended_at IS NULL ORDER BY teacher.name",
-          [report.student_enrollment_id],
+          `SELECT DISTINCT teacher.id,teacher.name
+           FROM users teacher
+           JOIN school_memberships membership ON membership.user_id=teacher.id AND membership.school_id=$1 AND membership.role='TEACHER'
+           JOIN (
+             SELECT assessment.assessed_by AS user_id
+             FROM student_assessments assessment
+             JOIN indicators indicator ON indicator.id=assessment.indicator_id AND indicator.school_id=$1
+             JOIN sub_areas sub ON sub.id=indicator.sub_area_id AND sub.school_id=$1
+             JOIN development_areas area ON area.id=sub.development_area_id AND area.school_id=$1
+             JOIN assessment_frameworks framework ON framework.id=area.framework_id AND framework.school_id=$1
+             WHERE assessment.school_id=$1 AND assessment.student_id=$2 AND assessment.semester_id=$3 AND framework.name=$5 AND framework.is_active
+             UNION
+             SELECT narrative.updated_by AS user_id
+             FROM report_narratives narrative
+             JOIN development_areas area ON area.id=narrative.development_area_id AND area.school_id=$1
+             JOIN assessment_frameworks framework ON framework.id=area.framework_id AND framework.school_id=$1
+             WHERE narrative.school_id=$1 AND narrative.report_id=$4 AND framework.name=$5 AND framework.is_active
+           ) contributors ON contributors.user_id=teacher.id
+           ORDER BY teacher.name,teacher.id`,
+          [actor.schoolId, report.student_id, report.semester_id, id, DEFAULT_TK_TEMPLATE_NAME],
         )
       ).rows;
       const extracurricular = (
