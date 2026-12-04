@@ -1,3 +1,4 @@
+import { useAcademicTerminology } from "@/features/academic/terminology";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -21,6 +22,7 @@ const roleActions: Record<DashboardRole, readonly (readonly [string, string, str
 };
 
 export function SemesterPreparationCard({ role }: { role?: DashboardRole }) {
+	const { term } = useAcademicTerminology();
 	const currentRole = role ?? "SCHOOL_ADMIN";
 	const actions = roleActions[currentRole];
 	const title =
@@ -31,7 +33,7 @@ export function SemesterPreparationCard({ role }: { role?: DashboardRole }) {
 				: "Mulai persiapan semester";
 	const description =
 		currentRole === "TEACHER"
-			? "Selesaikan raport dan data murid pada kelas penugasan Anda."
+			? term("Selesaikan raport dan data murid pada kelas penugasan Anda.")
 			: currentRole === "PRINCIPAL"
 				? "Selesaikan antrean tinjauan agar proses akademik tetap berjalan."
 				: "Lengkapi data dasar sebelum mengisi penilaian.";
@@ -61,7 +63,7 @@ export function SemesterPreparationCard({ role }: { role?: DashboardRole }) {
 						<span className="grid size-7 place-items-center rounded-full bg-brand-50 text-xs text-brand-700">
 							{number}
 						</span>
-						{label}
+						{term(label)}
 						<ArrowRight size={16} className="ml-auto" />
 					</Link>
 				))}

@@ -1,3 +1,4 @@
+import { useAcademicTerminology } from "@/features/academic/terminology";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -36,13 +37,16 @@ export function StudentDirectoryTable({
 	onRetry,
 	onSearchChange,
 }: StudentDirectoryTableProps) {
+	const { term } = useAcademicTerminology();
 	return (
 		<Card>
 			<div className="flex flex-col gap-4 border-b border-[#e7e7dc] pb-4 lg:flex-row lg:items-end lg:justify-between">
 				<div>
 					<h2 className="font-bold tracking-[-0.02em] text-brand-950">Daftar murid</h2>
 					<p className="mt-1 text-sm text-[#637065]">
-						Gunakan pencarian atau filter kelas untuk mempersempit daftar.
+						{term(
+							"\n\t\t\t\t\t\tGunakan pencarian atau filter kelas untuk mempersempit daftar.\n\t\t\t\t\t",
+						)}
 					</p>
 				</div>
 				<p className="rounded-full bg-brand-50 px-3 py-1 text-sm font-medium text-brand-700">
@@ -61,13 +65,13 @@ export function StudentDirectoryTable({
 					/>
 				</label>
 				<label>
-					<span className="sr-only">Filter kelas</span>
+					<span className="sr-only">{term("Filter kelas")}</span>
 					<select
 						value={classGroupId}
 						onChange={(event) => onClassGroupIdChange(event.target.value)}
 						className={inputClass}
 					>
-						<option value="">Semua kelas</option>
+						<option value="">{term("Semua kelas")}</option>
 						{classes.map((item) => (
 							<option key={item.id} value={item.id}>
 								{item.name}
@@ -86,7 +90,7 @@ export function StudentDirectoryTable({
 					<thead className="border-b border-[#e7e7dc] text-xs font-semibold uppercase tracking-[0.12em] text-[#637065]">
 						<tr>
 							<th className="px-5 py-3 sm:px-6">Murid</th>
-							<th className="px-4 py-3">Kelas saat ini</th>
+							<th className="px-4 py-3">{term("Kelas saat ini")}</th>
 							<th className="px-5 py-3 text-right sm:px-6">Aksi</th>
 						</tr>
 					</thead>
@@ -138,7 +142,9 @@ export function StudentDirectoryTable({
 								<td colSpan={3} className="px-5 py-12 text-center sm:px-6">
 									<p className="font-semibold text-slate-700">Tidak ada murid yang ditemukan</p>
 									<p className="mt-1 text-sm text-slate-500">
-										Ubah pencarian atau filter kelas, atau tambahkan murid baru.
+										{term(
+											"\n\t\t\t\t\t\t\t\t\t\tUbah pencarian atau filter kelas, atau tambahkan murid baru.\n\t\t\t\t\t\t\t\t\t",
+										)}
 									</p>
 								</td>
 							</tr>
@@ -184,7 +190,9 @@ export function StudentDirectoryTable({
 					<div className="rounded-2xl border border-dashed border-[#dfe3d8] px-4 py-10 text-center">
 						<p className="font-semibold text-slate-700">Tidak ada murid yang ditemukan</p>
 						<p className="mt-1 text-sm text-slate-500">
-							Ubah pencarian atau filter kelas, atau tambahkan murid baru.
+							{term(
+								"\n\t\t\t\t\t\t\tUbah pencarian atau filter kelas, atau tambahkan murid baru.\n\t\t\t\t\t\t",
+							)}
 						</p>
 					</div>
 				)}

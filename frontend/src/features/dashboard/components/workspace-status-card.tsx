@@ -1,3 +1,4 @@
+import { useAcademicTerminology } from "@/features/academic/terminology";
 import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 import type { DashboardRole } from "../types";
@@ -9,15 +10,16 @@ export function WorkspaceStatusCard({
 	role?: DashboardRole;
 	academicYearName?: string | null;
 }) {
+	const { term } = useAcademicTerminology();
 	const title =
 		role === "TEACHER"
-			? "Kelas penugasan aktif"
+			? term("Kelas penugasan aktif")
 			: role === "PRINCIPAL"
 				? "Tinjauan akademik aktif"
 				: "Sekolah aktif";
 	const description =
 		role === "TEACHER"
-			? "Data murid dan raport yang tampil dibatasi pada kelas penugasan Anda."
+			? term("Data murid dan raport yang tampil dibatasi pada kelas penugasan Anda.")
 			: role === "PRINCIPAL"
 				? "Gunakan antrean tinjauan untuk menyetujui raport dan pengajuan dari guru."
 				: "Data dan akses sekolah tetap terisolasi aman untuk setiap sekolah.";

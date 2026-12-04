@@ -1,4 +1,5 @@
 import { notifyActionError } from "./action-notifications";
+import { academicErrorMessages, translateAcademicText } from "./academic-terminology";
 
 export const API_URL =
 	process.env.NEXT_PUBLIC_API_URL ||
@@ -46,14 +47,21 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
 		const body: unknown = await response.json().catch(() => null);
 		const message =
 			typeof body === "object" && body !== null && "message" in body ? body.message : undefined;
-		const error = new ApiError(
-			Array.isArray(message)
-				? message.join(", ")
-				: typeof message === "string" && message
-					? message
-					: fallback,
-			response.status,
-		);
+		let errorMessage = Array.isArray(message)
+			? message.join(", ")
+			: typeof message === "string" && message
+				? message
+				: fallback;
+		if (academicErrorMessages.has(errorMessage)) {
+			const setting = await fetch(`${API_URL}/api/academic/terminology`, { credentials: "include" })
+				.then((result) => (result.ok ? result.json() : null))
+				.catch(() => null);
+			errorMessage = translateAcademicText(
+				errorMessage,
+				setting?.terminology === "KELAS" ? "KELAS" : "KELOMPOK",
+			);
+		}
+		const error = new ApiError(errorMessage, response.status);
 		if (notifyFailure) notifyActionError(error.message);
 		throw error;
 	}

@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { DashboardStat } from "../types";
+import { useAcademicTerminology } from "@/features/academic/terminology";
 
 const statVisuals: Record<string, { icon: LucideIcon; tone: string }> = {
 	students: { icon: UsersRound, tone: "bg-brand-50 text-brand-700" },
@@ -30,6 +31,7 @@ export function DashboardStatGrid({
 	stats?: DashboardStat[];
 	loading: boolean;
 }) {
+	const { term } = useAcademicTerminology();
 	const items = stats ?? [];
 	const columns = items.length === 4 ? "sm:grid-cols-2 xl:grid-cols-4" : "sm:grid-cols-3";
 
@@ -55,11 +57,11 @@ export function DashboardStatGrid({
 									<Icon size={21} />
 								</span>
 								<div className="min-w-0">
-									<p className="text-sm text-[#637065]">{stat.label}</p>
+									<p className="text-sm text-[#637065]">{term(stat.label)}</p>
 									<p className="mt-1 text-2xl font-bold tracking-[-0.04em] text-brand-950">
 										{stat.value}
 									</p>
-									<p className="mt-1 truncate text-xs text-[#718072]">{stat.description}</p>
+									<p className="mt-1 truncate text-xs text-[#718072]">{term(stat.description)}</p>
 								</div>
 							</Link>
 						);

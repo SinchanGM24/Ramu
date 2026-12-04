@@ -465,6 +465,8 @@ function periodPage<T>(request: URL, items: T[], dateOf: (item: T) => string) {
 	};
 }
 
+let demoTerminology: "KELAS" | "KELOMPOK" = "KELOMPOK";
+
 export function demoResponse(path: string, options: RequestInit): unknown {
 	const request = new URL(path, "https://demo.ramu.local");
 	const pathname = request.pathname;
@@ -473,6 +475,21 @@ export function demoResponse(path: string, options: RequestInit): unknown {
 	if (pathname === "/auth/login" && method === "POST") return demoSession;
 	if (pathname === "/auth/logout" && method === "POST") return undefined;
 	if (pathname === "/auth/session") return demoSession;
+	if (pathname === "/academic/terminology") {
+		if (typeof window !== "undefined") {
+			const stored = window.sessionStorage.getItem("ramu-demo-terminology");
+			if (stored === "KELAS" || stored === "KELOMPOK") demoTerminology = stored;
+		}
+		if (method === "PATCH" && typeof options.body === "string") {
+			const input = JSON.parse(options.body) as { terminology?: string };
+			if (input.terminology === "KELAS" || input.terminology === "KELOMPOK") {
+				demoTerminology = input.terminology;
+				if (typeof window !== "undefined")
+					window.sessionStorage.setItem("ramu-demo-terminology", demoTerminology);
+			}
+		}
+		return { terminology: demoTerminology };
+	}
 	if (pathname === "/auth/profile") {
 		return {
 			id: demoSession.userId,

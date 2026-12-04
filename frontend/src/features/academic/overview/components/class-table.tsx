@@ -1,3 +1,4 @@
+import { useAcademicTerminology } from "@/features/academic/terminology";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -16,19 +17,24 @@ export function ClassTable({
 	onAdd: () => void;
 	onManage: (period: ClassPeriod) => void;
 }) {
+	const { term } = useAcademicTerminology();
 	return (
 		<Card className="mt-5">
 			<div className="flex flex-wrap items-start justify-between gap-4">
 				<div>
-					<h2 className="font-bold tracking-[-0.02em] text-brand-950">Kelas tahun ajaran aktif</h2>
+					<h2 className="font-bold tracking-[-0.02em] text-brand-950">
+						{term("Kelas tahun ajaran aktif")}
+					</h2>
 					<p className="mt-1 text-sm leading-6 text-[#637065]">
-						Kelola kelas, guru yang ditugaskan, dan ringkasan penempatan murid untuk{" "}
+						{term(
+							"\n\t\t\t\t\t\tKelola kelas, guru yang ditugaskan, dan ringkasan penempatan murid untuk",
+						)}{" "}
 						{activeYearName || "tahun ajaran aktif"}.
 					</p>
 				</div>
 				<Button disabled={!hasActiveYear} onClick={onAdd}>
 					<Plus size={16} />
-					Tambah kelas
+					{term("\n\t\t\t\t\tTambah kelas\n\t\t\t\t")}
 				</Button>
 			</div>
 			{hasActiveYear ? (
@@ -44,7 +50,7 @@ export function ClassTable({
 							</colgroup>
 							<thead className="bg-[#f4f4ed] text-xs font-bold uppercase tracking-[0.12em] text-[#637065]">
 								<tr>
-									<th className="px-4 py-3">Kelas</th>
+									<th className="px-4 py-3">{term("Kelas")}</th>
 									<th className="px-4 py-3">Guru ditugaskan</th>
 									<th className="px-4 py-3 text-center">Murid</th>
 									<th className="px-4 py-3">Status</th>
@@ -135,7 +141,7 @@ export function ClassTable({
 					) : null}
 					{!periods?.length ? (
 						<p className="mt-5 rounded-2xl border border-dashed border-[#dfe3d8] p-8 text-center text-sm text-[#637065]">
-							Belum ada kelas pada tahun ajaran ini.
+							{term("\n\t\t\t\t\t\t\tBelum ada kelas pada tahun ajaran ini.\n\t\t\t\t\t\t")}
 						</p>
 					) : null}
 				</>

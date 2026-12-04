@@ -1,3 +1,4 @@
+import { useAcademicTerminology } from "@/features/academic/terminology";
 import type { FormEvent } from "react";
 import { X } from "lucide-react";
 import { ModalDialog } from "@/components/shared/modal-dialog";
@@ -38,6 +39,7 @@ export function StudentCreateDialog({
 	submitLabel = "Simpan murid",
 	title = "Tambah murid",
 }: StudentCreateDialogProps) {
+	const { term } = useAcademicTerminology();
 	function submit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		const form = new FormData(event.currentTarget);
@@ -72,8 +74,8 @@ export function StudentCreateDialog({
 		>
 			<p className="mt-4 text-sm leading-6 text-slate-500">
 				{isTeacher
-					? "Pengajuan akan ditinjau Admin Sekolah sebelum murid ditempatkan pada kelas."
-					: "Murid akan langsung disimpan dan ditempatkan pada kelas pilihan."}
+					? term("Pengajuan akan ditinjau Admin Sekolah sebelum murid ditempatkan pada kelas.")
+					: term("Murid akan langsung disimpan dan ditempatkan pada kelas pilihan.")}
 			</p>
 			{error ? (
 				<p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">
@@ -100,7 +102,7 @@ export function StudentCreateDialog({
 					defaultValue={initialValues?.classGroupId ?? ""}
 					className={inputClass}
 				>
-					<option value="">Pilih kelas</option>
+					<option value="">{term("Pilih kelas")}</option>
 					{classes.map((item) => (
 						<option key={item.id} value={item.id}>
 							{item.name}

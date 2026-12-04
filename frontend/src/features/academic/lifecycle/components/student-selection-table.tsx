@@ -1,3 +1,4 @@
+import { useAcademicTerminology } from "@/features/academic/terminology";
 import { Card } from "@/components/ui/card";
 import type { LifecycleMode, LifecycleStudent } from "../types";
 
@@ -16,7 +17,8 @@ export function StudentSelectionTable({
 	onToggle: (id: string) => void;
 	onToggleAll: () => void;
 }) {
-	const action = mode === "transfer" ? "dipindahkan kelas" : "dinyatakan lulus";
+	const { term } = useAcademicTerminology();
+	const action = mode === "transfer" ? term("dipindahkan kelas") : "dinyatakan lulus";
 	return (
 		<Card className="mt-5">
 			<div className="flex flex-wrap items-start justify-between gap-3">
@@ -49,7 +51,7 @@ export function StudentSelectionTable({
 										/>
 									</th>
 									<th className="px-4 py-3">Murid</th>
-									<th className="px-4 py-3">Kelas saat ini</th>
+									<th className="px-4 py-3">{term("Kelas saat ini")}</th>
 									<th className="px-4 py-3 text-right">Pilihan</th>
 								</tr>
 							</thead>

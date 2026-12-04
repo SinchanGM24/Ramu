@@ -592,7 +592,7 @@ export class ReportsController implements OnModuleInit {
     const preparation = await this.db.transaction(async (client) => {
       const report = (
         await client.query<any>(
-          `SELECT r.*,school.name AS school_name,school.address AS school_address,school.logo_storage_key AS school_logo_storage_key,s.name AS student_name,s.nickname,s.student_number,s.birth_date,s.birth_place,s.gender,s.religion,s.child_order,s.address,grouping.name AS class_name,sem.name AS semester_name,ay.name AS academic_year_name FROM reports r JOIN schools school ON school.id=r.school_id JOIN students s ON s.id=r.student_id LEFT JOIN student_enrollments enrollment ON enrollment.id=r.student_enrollment_id LEFT JOIN class_periods period ON period.id=enrollment.class_period_id LEFT JOIN class_groups grouping ON grouping.id=period.class_group_id JOIN semesters sem ON sem.id=r.semester_id JOIN academic_years ay ON ay.id=sem.academic_year_id WHERE r.id=$1 AND r.school_id=$2 FOR UPDATE OF r`,
+          `SELECT r.*,school.name AS school_name,school.address AS school_address,school.logo_storage_key AS school_logo_storage_key,school.group_terminology,s.name AS student_name,s.nickname,s.student_number,s.birth_date,s.birth_place,s.gender,s.religion,s.child_order,s.address,grouping.name AS class_name,sem.name AS semester_name,ay.name AS academic_year_name FROM reports r JOIN schools school ON school.id=r.school_id JOIN students s ON s.id=r.student_id LEFT JOIN student_enrollments enrollment ON enrollment.id=r.student_enrollment_id LEFT JOIN class_periods period ON period.id=enrollment.class_period_id LEFT JOIN class_groups grouping ON grouping.id=period.class_group_id JOIN semesters sem ON sem.id=r.semester_id JOIN academic_years ay ON ay.id=sem.academic_year_id WHERE r.id=$1 AND r.school_id=$2 FOR UPDATE OF r`,
           [id, actor.schoolId],
         )
       ).rows[0];
@@ -649,8 +649,8 @@ export class ReportsController implements OnModuleInit {
         ).rows[0] ?? null;
       const guardians = (
         await client.query(
-          "SELECT name,relationship,phone,occupation,is_primary FROM guardian_contacts WHERE student_id=$1 ORDER BY is_primary DESC,name",
-          [report.student_id],
+          "SELECT name,relationship,phone,occupation,is_primary FROM guardian_contacts WHERE student_id=$1 AND school_id=$2 ORDER BY is_primary DESC,name",
+          [report.student_id, actor.schoolId],
         )
       ).rows;
       const teachers = (
@@ -695,6 +695,7 @@ export class ReportsController implements OnModuleInit {
           name: report.school_name,
           address: report.school_address,
           logo_storage_key: report.school_logo_storage_key,
+          group_terminology: report.group_terminology ?? "KELOMPOK",
         },
         student: {
           name: report.student_name,
@@ -952,6 +953,12 @@ export class ReportsController implements OnModuleInit {
           [actor.schoolId, report.student_id, report.semester_id],
         )
       ).rows;
+      const guardians = (
+        await client.query(
+          "SELECT name,relationship FROM guardian_contacts WHERE student_id=$1 AND school_id=$2 ORDER BY is_primary DESC,name",
+          [report.student_id, actor.schoolId],
+        )
+      ).rows;
       return {
         report,
         school: {
@@ -964,6 +971,7 @@ export class ReportsController implements OnModuleInit {
         growth,
         attendance,
         extracurricular,
+        guardians,
       };
     }, actor.schoolId);
   }

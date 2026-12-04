@@ -7,6 +7,7 @@ import {
   Get,
   NotFoundException,
   Param,
+  Patch,
   Post,
   Query,
   Req,
@@ -63,6 +64,33 @@ export class AcademicController {
     private readonly db: DatabaseService,
     private readonly audit: AuditService,
   ) {}
+
+  @Get("terminology")
+  async terminology(@Req() request: FastifyRequest) {
+    const actor = this.auth.require(request);
+    return this.db.transaction(async (client) => {
+      const result = await client.query<{ group_terminology: "KELAS" | "KELOMPOK" }>(
+        "SELECT group_terminology FROM schools WHERE id=$1", [actor.schoolId],
+      );
+      if (!result.rows[0]) throw new NotFoundException("Sekolah tidak ditemukan");
+      return { terminology: result.rows[0].group_terminology };
+    }, actor.schoolId);
+  }
+
+  @Patch("terminology")
+  async updateTerminology(@Req() request: FastifyRequest, @Body() body: unknown) {
+    const actor = this.auth.require(request, ["SCHOOL_ADMIN"]);
+    const input = z.object({ terminology: z.enum(["KELAS", "KELOMPOK"]) }).parse(body);
+    return this.db.transaction(async (client) => {
+      const result = await client.query<{ group_terminology: "KELAS" | "KELOMPOK" }>(
+        "UPDATE schools SET group_terminology=$1,updated_at=now() WHERE id=$2 RETURNING group_terminology",
+        [input.terminology, actor.schoolId],
+      );
+      if (!result.rows[0]) throw new NotFoundException("Sekolah tidak ditemukan");
+      await this.audit.record({ schoolId: actor.schoolId, actorUserId: actor.userId, action: "academic.terminology_updated", entityType: "school", entityId: actor.schoolId, metadata: { terminology: input.terminology } }, client);
+      return { terminology: result.rows[0].group_terminology };
+    }, actor.schoolId);
+  }
 
   @Get("years") listYears(@Req() request: FastifyRequest) {
     const actor = this.auth.require(request);

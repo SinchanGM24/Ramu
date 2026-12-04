@@ -1,3 +1,4 @@
+import { useAcademicTerminology } from "@/features/academic/terminology";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { reportPreviewHref } from "@/features/reports/utils/report-navigation";
@@ -14,9 +15,12 @@ export function EnrollmentHistory({
 	publishedReports,
 	studentId,
 }: EnrollmentHistoryProps) {
+	const { term } = useAcademicTerminology();
 	return (
 		<Card>
-			<h2 className="text-lg font-bold tracking-[-0.02em] text-brand-950">Riwayat kelas</h2>
+			<h2 className="text-lg font-bold tracking-[-0.02em] text-brand-950">
+				{term("Riwayat kelas")}
+			</h2>
 			<div className="mt-4 space-y-2">
 				{enrollments.length ? (
 					enrollments.map((enrollment) => (
@@ -32,7 +36,7 @@ export function EnrollmentHistory({
 						</div>
 					))
 				) : (
-					<p className="text-sm text-[#637065]">Belum ada riwayat penempatan kelas.</p>
+					<p className="text-sm text-[#637065]">{term("Belum ada riwayat penempatan kelas.")}</p>
 				)}
 			</div>
 			<div className="mt-6 border-t border-[#e7e7dc] pt-5">

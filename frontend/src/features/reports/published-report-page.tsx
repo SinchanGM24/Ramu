@@ -10,6 +10,7 @@ import { api, API_URL } from "@/lib/api";
 import { StartReportCorrectionAction } from "./components/start-report-correction-action";
 import { FormalAssessmentTable } from "./presentation/formal-assessment-table";
 import { ReportScaleLegend } from "./presentation/report-scale-legend";
+import { ReportGuardians } from "./presentation/report-guardians";
 
 type SnapshotAssessment = {
 	area_name: string;
@@ -19,11 +20,17 @@ type SnapshotAssessment = {
 };
 type SnapshotNarrative = { name: string; content: string };
 type Snapshot = {
-	school?: { name?: string; address?: string | null; logo_storage_key?: string | null };
+	school?: {
+		name?: string;
+		address?: string | null;
+		logo_storage_key?: string | null;
+		group_terminology?: "KELAS" | "KELOMPOK";
+	};
 	student?: { name?: string; student_number?: string | null; class_name?: string | null };
 	semester?: { name?: string; academic_year_name?: string };
 	assessments?: SnapshotAssessment[];
 	narratives?: SnapshotNarrative[];
+	guardians?: { name?: string | null; relationship?: string | null }[];
 	growth?: { weight_kg?: number | null; height_cm?: number | null } | null;
 	attendance?: {
 		sick_days?: number | null;
@@ -133,9 +140,11 @@ export function PublishedReportPage({
 						{snapshot.student?.student_number || "-"} · {snapshot.semester?.name ?? "-"}
 					</p>
 					<p className="mt-1 text-sm">
-						Kelas: {snapshot.student?.class_name || "-"} · Tahun ajaran:{" "}
+						{snapshot.school?.group_terminology === "KELAS" ? "Kelas" : "Kelompok"}:{" "}
+						{snapshot.student?.class_name || "-"} · Tahun ajaran:{" "}
 						{snapshot.semester?.academic_year_name || "-"}
 					</p>
+					<ReportGuardians guardians={snapshot.guardians} />
 				</header>
 				<ReportScaleLegend />
 				{areas.map((area, index) => (

@@ -52,15 +52,15 @@ export class SemesterDataController {
           student_id: string;
           semester_id: string;
           status: string;
-        }>("SELECT student_id,semester_id,status FROM reports WHERE id=$1", [
-          id,
+        }>("SELECT student_id,semester_id,status FROM reports WHERE id=$1 AND school_id=$2 FOR UPDATE", [
+          id, actor.schoolId,
         ])
       ).rows[0];
       if (!report) throw new NotFoundException("Raport tidak ditemukan");
 
       await assertReportAccess(client, actor, id);
-      if (report.status === "PUBLISHED")
-        throw new ConflictException("Raport terbit tidak dapat diubah");
+      if (!['DRAFT', 'REVISION_REQUIRED'].includes(report.status))
+        throw new ConflictException("Data raport tidak dapat diubah pada tahap ini");
 
       await client.query(
         `INSERT INTO growth_records(school_id,student_id,semester_id,weight_kg,height_cm,head_circumference_cm)

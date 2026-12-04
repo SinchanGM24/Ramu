@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Circle, ArrowRight } from "lucide-react";
 import { api } from "@/lib/api";
+import { useAcademicTerminology } from "@/features/academic/terminology";
 
 type Onboarding = {
 	schoolProfile: boolean;
@@ -24,6 +25,7 @@ const steps: { key: keyof Onboarding; label: string; href: string }[] = [
 ];
 
 export function OnboardingChecklist() {
+	const { term } = useAcademicTerminology();
 	const query = useQuery({
 		queryKey: ["dashboard", "onboarding"],
 		queryFn: () => api<Onboarding>("/dashboard/onboarding"),
@@ -65,7 +67,7 @@ export function OnboardingChecklist() {
 								) : (
 									<Circle className="size-5 shrink-0 text-[#899188]" aria-hidden="true" />
 								)}
-								<span className="flex-1">{step.label}</span>
+								<span className="flex-1">{term(step.label)}</span>
 								<span className="text-xs text-[#637065]">
 									{query.data?.[step.key] ? "Selesai" : "Belum selesai"}
 								</span>

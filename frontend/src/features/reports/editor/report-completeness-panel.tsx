@@ -20,6 +20,9 @@ type ReportCompletenessPanelProps = {
 	onSubmitted?: () => void;
 	reportStatus: string;
 	reportId: string;
+	beforeSubmit: () => Promise<void>;
+	submitting: boolean;
+	onSubmittingChange: (pending: boolean) => void;
 };
 
 export function ReportCompletenessPanel({
@@ -29,6 +32,9 @@ export function ReportCompletenessPanel({
 	onSubmitted,
 	reportStatus,
 	reportId,
+	beforeSubmit,
+	submitting,
+	onSubmittingChange,
 }: ReportCompletenessPanelProps) {
 	const queryClient = useQueryClient();
 	const completeness = useQuery({
@@ -36,7 +42,19 @@ export function ReportCompletenessPanel({
 		queryFn: () => api<Completeness>(`/reports/${reportId}/completeness`),
 	});
 	const submit = useMutation({
+		onMutate: () => onSubmittingChange(true),
 		mutationFn: async () => {
+			await beforeSubmit();
+			await queryClient.cancelQueries({ queryKey: ["report-completeness", reportId], exact: true });
+			const latest = await queryClient.fetchQuery({
+				queryKey: ["report-completeness", reportId],
+				queryFn: () => api<Completeness>(`/reports/${reportId}/completeness`),
+				staleTime: 0,
+			});
+			if (!latest.complete)
+				throw new Error(
+					"Raport belum lengkap. Periksa kembali penilaian, narasi, dan data kehadiran.",
+				);
 			if (reportStatus === "REVISION_REQUIRED") {
 				await api(`/reports/${reportId}/resume-revision`, { method: "POST" });
 			}
@@ -53,6 +71,7 @@ export function ReportCompletenessPanel({
 				error instanceof Error ? error.message : "Raport tidak dapat dikirim. Coba lagi.",
 			);
 		},
+		onSettled: () => onSubmittingChange(false),
 	});
 	if (completeness.isLoading) {
 		return compact ? null : (
@@ -64,7 +83,7 @@ export function ReportCompletenessPanel({
 	const missing = [
 		...data.missingAssessments.map((item) => `Penilaian: ${item}`),
 		...data.missingNarratives.map((item) => `Narasi: ${item}`),
-		...(data.missingSemesterData ? ["Data kehadiran"] : []),
+		...(data.missingSemesterData ? ["Data kehadiran (disimpan saat pengiriman)"] : []),
 	];
 	const submitted = reportStatus === "SUBMITTED";
 	const canSubmit = ["DRAFT", "REVISION_REQUIRED"].includes(reportStatus);
@@ -74,7 +93,7 @@ export function ReportCompletenessPanel({
 			? "[data-report-missing-assessment='true']"
 			: data.missingNarratives.length
 				? "[data-report-missing-narrative='true']"
-				: "[data-report-semester-data='true'] input";
+				: "[data-report-attendance='true'] input";
 		const target = document.querySelector<HTMLElement>(selector);
 
 		if (!target) return;
@@ -84,7 +103,7 @@ export function ReportCompletenessPanel({
 	}
 
 	function handleSubmit() {
-		if (!data.complete) {
+		if (data.missingAssessments.length || data.missingNarratives.length) {
 			goToFirstMissingField();
 			return;
 		}
@@ -95,8 +114,8 @@ export function ReportCompletenessPanel({
 		if (!canSubmit) return null;
 		return (
 			<div className="mt-6 flex justify-end border-t border-[#e7e9df] pt-5">
-				<Button disabled={submit.isPending} onClick={handleSubmit}>
-					{submit.isPending ? "Mengirim…" : "Kirim untuk ditinjau"}
+				<Button disabled={submitting || submit.isPending} onClick={handleSubmit}>
+					{submitting || submit.isPending ? "Mengirim…" : "Kirim untuk ditinjau"}
 				</Button>
 			</div>
 		);
@@ -118,14 +137,22 @@ export function ReportCompletenessPanel({
 								? "Raport telah dikirim untuk ditinjau"
 								: data.complete
 									? "Raport siap dikirim untuk ditinjau"
-									: "Raport belum lengkap"}
+									: data.missingSemesterData &&
+										  !data.missingAssessments.length &&
+										  !data.missingNarratives.length
+										? "Data kehadiran belum tersimpan"
+										: "Raport belum lengkap"}
 						</h2>
 						<p className="mt-1 text-sm leading-6 text-[#526156]">
 							{submitted
 								? "Raport menunggu tinjauan Kepala Sekolah."
 								: data.complete
-									? "Semua indikator, narasi, dan data akhir semester sudah tersedia."
-									: "Lengkapi data berikut sebelum mengirim raport."}
+									? "Semua indikator, narasi, dan data kehadiran sudah tersedia. Data pertumbuhan bersifat opsional."
+									: data.missingSemesterData &&
+										  !data.missingAssessments.length &&
+										  !data.missingNarratives.length
+										? "Data kehadiran akan disimpan saat raport dikirim. Data pertumbuhan bersifat opsional."
+										: "Lengkapi data berikut sebelum mengirim raport."}
 						</p>
 						{!data.complete && (
 							<ul className="mt-2 list-disc pl-5 text-xs text-slate-600">
@@ -138,8 +165,8 @@ export function ReportCompletenessPanel({
 					</div>
 				</div>
 				{canSubmit ? (
-					<Button disabled={submit.isPending} onClick={handleSubmit}>
-						{submit.isPending ? "Mengirim…" : "Kirim untuk ditinjau"}
+					<Button disabled={submitting || submit.isPending} onClick={handleSubmit}>
+						{submitting || submit.isPending ? "Mengirim…" : "Kirim untuk ditinjau"}
 					</Button>
 				) : null}
 			</div>

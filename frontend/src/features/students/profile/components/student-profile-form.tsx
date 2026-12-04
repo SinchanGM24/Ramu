@@ -1,3 +1,4 @@
+import { useAcademicTerminology } from "@/features/academic/terminology";
 import type { FormEvent, ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -13,6 +14,7 @@ type StudentProfileFormProps = {
 };
 
 export function StudentProfileForm({ pending, student, onSubmit }: StudentProfileFormProps) {
+	const { term } = useAcademicTerminology();
 	function submit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		const form = new FormData(event.currentTarget);
@@ -33,7 +35,9 @@ export function StudentProfileForm({ pending, student, onSubmit }: StudentProfil
 		<Card>
 			<h2 className="text-lg font-bold tracking-[-0.02em] text-brand-950">Keterangan anak didik</h2>
 			<p className="mt-1 text-sm leading-6 text-[#637065]">
-				Kelas dikelola melalui penempatan kelas agar riwayat raport tetap aman.
+				{term(
+					"\n\t\t\t\tKelas dikelola melalui penempatan kelas agar riwayat raport tetap aman.\n\t\t\t",
+				)}
 			</p>
 			<form onSubmit={submit} className="mt-5 grid gap-4 md:grid-cols-2">
 				<Field label="Nama anak didik">
