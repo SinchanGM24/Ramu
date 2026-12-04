@@ -28,6 +28,10 @@ const classGroupSchema = z.object({
   name: z.string().trim().min(2).max(100),
   isActive: z.boolean().optional(),
 });
+const classGroupUpdateSchema = classGroupSchema.partial().refine(
+  (input) => input.name !== undefined || input.isActive !== undefined,
+  "Pilih data yang ingin diubah.",
+);
 const enrollmentSchema = z.object({
   studentId: z.string().guid(),
   academicYearId: z.string().guid(),
@@ -312,28 +316,34 @@ export class AcademicController {
     @Body() body: unknown,
   ) {
     const actor = this.auth.require(request, ["SCHOOL_ADMIN"]);
-    const input = classGroupSchema.parse(body);
-    return this.db.transaction(async (c) => {
-      const group = (
-        await c.query(
-          "UPDATE class_groups SET name=$3,is_active=COALESCE($4,is_active) WHERE id=$1 AND school_id=$2 RETURNING *",
-          [id, actor.schoolId, input.name, input.isActive ?? null],
-        )
-      ).rows[0];
-      if (!group) throw new NotFoundException("Kelas tidak ditemukan.");
-      await this.audit.record(
-        {
-          schoolId: actor.schoolId,
-          actorUserId: actor.userId,
-          action: "class_group.updated",
-          entityType: "class_group",
-          entityId: id,
-          metadata: { isActive: group.is_active },
-        },
-        c,
-      );
-      return group;
-    }, actor.schoolId);
+    const input = classGroupUpdateSchema.parse(body);
+    try {
+      return await this.db.transaction(async (c) => {
+        const group = (
+          await c.query(
+            "UPDATE class_groups SET name=COALESCE($3,name),is_active=COALESCE($4,is_active) WHERE id=$1 AND school_id=$2 RETURNING *",
+            [id, actor.schoolId, input.name ?? null, input.isActive ?? null],
+          )
+        ).rows[0];
+        if (!group) throw new NotFoundException("Kelas tidak ditemukan.");
+        await this.audit.record(
+          {
+            schoolId: actor.schoolId,
+            actorUserId: actor.userId,
+            action: "class_group.updated",
+            entityType: "class_group",
+            entityId: id,
+            metadata: { name: group.name, isActive: group.is_active },
+          },
+          c,
+        );
+        return group;
+      }, actor.schoolId);
+    } catch (error) {
+      if (unique(error))
+        throw new ConflictException("Nama kelas sudah digunakan di sekolah ini.");
+      throw error;
+    }
   }
   @Delete("class-groups/:id") async deleteClassGroup(
     @Req() request: FastifyRequest,

@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import { AcademicController } from "../src/academic/academic.controller";
+import { AuthService } from "../src/auth/auth.service";
+
+const actor = (role: string) => ({ auth: { userId: "user-1", schoolId: "school-1", role, email: "admin@example.test", sessionId: "session-1" } }) as never;
+
+describe("class group changes", () => {
+  it("renames only the current school's group without changing its status and records the change", async () => {
+    const queries: Array<{ sql: string; values: unknown[] }> = [];
+    const records: any[] = [];
+    const client = { query: async (sql: string, values: unknown[]) => { queries.push({ sql, values }); return { rows: [{ id: "group-1", name: "Melati", is_active: false }] }; } };
+    const db = { transaction: async (callback: (client: any) => unknown, schoolId: string) => { expect(schoolId).toBe("school-1"); return callback(client); } };
+    const controller = new AcademicController(new AuthService({} as never), db as never, { record: async (event: any) => records.push(event) } as never);
+    await expect(controller.updateClassGroup(actor("SCHOOL_ADMIN"), "group-1", { name: " Melati " })).resolves.toMatchObject({ name: "Melati", is_active: false });
+    expect(queries[0].sql).toContain("WHERE id=$1 AND school_id=$2");
+    expect(queries[0].values).toEqual(["group-1", "school-1", "Melati", null]);
+    expect(records[0]).toMatchObject({ schoolId: "school-1", action: "class_group.updated", entityId: "group-1", metadata: { name: "Melati", isActive: false } });
+    await controller.updateClassGroup(actor("SCHOOL_ADMIN"), "group-1", { isActive: true });
+    expect(queries[1].values).toEqual(["group-1", "school-1", null, true]);
+  });
+
+  it("rejects unauthorized, cross-school, empty, invalid, and duplicate changes", async () => {
+    const client = { query: async () => ({ rows: [] }) };
+    const db = { transaction: async (callback: (client: any) => unknown) => callback(client) };
+    const controller = new AcademicController(new AuthService({} as never), db as never, { record: async () => undefined } as never);
+    for (const role of ["TEACHER", "PRINCIPAL"]) await expect(controller.updateClassGroup(actor(role), "group-1", { name: "Melati" })).rejects.toThrow();
+    await expect(controller.updateClassGroup(actor("SCHOOL_ADMIN"), "other-school-group", { name: "Melati" })).rejects.toThrow("Kelas tidak ditemukan");
+    await expect(controller.updateClassGroup(actor("SCHOOL_ADMIN"), "group-1", {})).rejects.toThrow();
+    await expect(controller.updateClassGroup(actor("SCHOOL_ADMIN"), "group-1", { name: " " })).rejects.toThrow();
+    const duplicateDb = { transaction: async () => { throw { code: "23505" }; } };
+    const duplicate = new AcademicController(new AuthService({} as never), duplicateDb as never, {} as never);
+    await expect(duplicate.updateClassGroup(actor("SCHOOL_ADMIN"), "group-1", { name: "Melati" })).rejects.toThrow("Nama kelas sudah digunakan");
+  });
+});
