@@ -2,8 +2,10 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { useSchoolTimeZone } from "@/features/settings/school-time-zone";
 
 export function ReportResponsePanel({ reportId }: { reportId: string }) {
+	const timeZone = useSchoolTimeZone();
 	const response = useQuery({
 		queryKey: ["report-response", reportId],
 		queryFn: () =>
@@ -21,10 +23,22 @@ export function ReportResponsePanel({ reportId }: { reportId: string }) {
 						Coba lagi
 					</button>
 				</p>
+			) : response.data?.content ? (
+				<>
+					<p className="mt-2 whitespace-pre-wrap break-words text-sm">{response.data.content}</p>
+					{response.data.updated_at ? (
+						<p className="mt-2 text-xs text-[#637065]">
+							Diperbarui{" "}
+							{new Intl.DateTimeFormat("id-ID", {
+								dateStyle: "medium",
+								timeStyle: "short",
+								timeZone,
+							}).format(new Date(response.data.updated_at))}
+						</p>
+					) : null}
+				</>
 			) : (
-				<p className="mt-2 whitespace-pre-wrap text-sm">
-					{response.data?.content || "Belum ada tanggapan wali untuk raport semester ini."}
-				</p>
+				<p className="mt-2 text-sm">Belum ada tanggapan wali untuk raport semester ini.</p>
 			)}
 		</section>
 	);

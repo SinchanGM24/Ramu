@@ -2,7 +2,7 @@ import { useAcademicTerminology } from "@/features/academic/terminology";
 import { useSchoolTimeZone } from "@/features/settings/school-time-zone";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
-import { reportPreviewHref } from "@/features/reports/utils/report-navigation";
+import { publishedReportHref } from "@/features/reports/utils/report-navigation";
 import type { Enrollment, PublishedReport } from "../types";
 
 type EnrollmentHistoryProps = {
@@ -51,7 +51,7 @@ export function EnrollmentHistory({
 						publishedReports.map((report) => (
 							<Link
 								key={report.id}
-								href={reportPreviewHref(report.id, "student", { studentId })}
+								href={publishedReportHref(report.id, "student", studentId)}
 								className="flex items-center justify-between rounded-xl border border-[#e7e7dc] p-3 text-sm transition hover:border-brand-300 hover:bg-brand-50/40"
 							>
 								<span>

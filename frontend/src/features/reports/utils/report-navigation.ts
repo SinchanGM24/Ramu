@@ -1,4 +1,10 @@
-export type ReportNavigationOrigin = "deliveries" | "editor" | "publication" | "review" | "student";
+export type ReportNavigationOrigin =
+	| "deliveries"
+	| "editor"
+	| "publication"
+	| "review"
+	| "student"
+	| "responses";
 
 type ReturnTargetInput = {
 	from?: string | null;
@@ -17,6 +23,16 @@ export function reportPreviewHref(
 	if (options.studentId) params.set("studentId", options.studentId);
 
 	return `/app/reports/${reportId}/preview?${params.toString()}`;
+}
+
+export function publishedReportHref(
+	reportId: string,
+	from: "student" | "responses",
+	studentId?: string,
+) {
+	const params = new URLSearchParams({ from });
+	if (studentId) params.set("studentId", studentId);
+	return `/app/reports/${reportId}/published?${params.toString()}`;
 }
 
 export function getReportReturnTarget({ from, reportId, returnTo, studentId }: ReturnTargetInput) {

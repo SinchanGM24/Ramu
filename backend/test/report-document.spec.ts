@@ -3,8 +3,11 @@ import { renderReportDocument } from "../src/reports/report-document";
 
 describe("shared report document", () => {
   it("shows the optional group age range saved in the report snapshot", () => {
-    expect(renderReportDocument({ student: { age_min: 4, age_max: 5 } })).toContain("4–5 tahun");
-    expect(renderReportDocument({ student: {} })).not.toContain("Rentang usia");
+    const html = renderReportDocument({ student: { class_name: "Kelas Mawar", age_min: 4, age_max: 5 } });
+    expect(html).toContain("<dt>Kelompok/Usia</dt><dd>Kelas Mawar / 4–5 tahun</dd>");
+    expect(html).not.toContain("Rentang usia");
+    expect(renderReportDocument({ school: { group_terminology: "KELAS" }, student: { class_name: "Mawar", age_min: 4, age_max: 5 } })).toContain("<dt>Kelas/Usia</dt><dd>Mawar / 4–5 tahun</dd>");
+    expect(renderReportDocument({ student: { class_name: "Mawar" } })).toContain("<dt>Kelompok</dt><dd>Mawar</dd>");
   });
   it("hides empty teacher information and signature placeholders", () => {
     for (const teachers of [undefined, [], [{ name: "  " }], [{ phone: "08123456789" }]]) {

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PaginationControls } from "@/components/shared/pagination-controls";
 import { useAcademicTerminology } from "@/features/academic/terminology";
 import { useSchoolTimeZone } from "@/features/settings/school-time-zone";
+import { publishedReportHref } from "@/features/reports/utils/report-navigation";
 import type { ResponseList } from "../types";
 
 export function ResponseListView({
@@ -81,7 +82,7 @@ export function ResponseListView({
 									<td className="px-4 py-4">
 										<Link
 											className="font-semibold text-brand-700"
-											href={`/app/reports/${item.report_id}/published?from=responses`}
+											href={publishedReportHref(item.report_id, "responses")}
 										>
 											Lihat raport
 										</Link>
@@ -113,7 +114,7 @@ export function ResponseListView({
 							<p className="mt-3 text-xs text-slate-500">Diperbarui {date(item.updated_at)}</p>
 							<Link
 								className="mt-3 inline-block text-sm font-semibold text-brand-700"
-								href={`/app/reports/${item.report_id}/published?from=responses`}
+								href={publishedReportHref(item.report_id, "responses")}
 							>
 								Lihat raport
 							</Link>
