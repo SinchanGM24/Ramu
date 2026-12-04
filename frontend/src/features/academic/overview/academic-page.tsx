@@ -2,6 +2,7 @@
 
 import { AcademicFeedback } from "./components/academic-feedback";
 import { AcademicHeader } from "./components/academic-header";
+import { TerminologySetting } from "./components/terminology-setting";
 import { ActiveYearCard } from "./components/active-year-card";
 import { ClassFormModal } from "./components/class-form-modal";
 import { ClassManagementDialog } from "./components/class-management-dialog";
@@ -17,6 +18,7 @@ export function AcademicPage() {
 	return (
 		<>
 			<AcademicHeader onAddYear={() => page.setYearFormOpen(true)} />
+			<TerminologySetting />
 			<AcademicFeedback error={page.error} notice={page.notice} />
 			<ActiveYearCard
 				activeYear={activeYear}

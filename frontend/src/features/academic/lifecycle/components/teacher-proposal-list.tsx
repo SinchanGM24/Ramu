@@ -1,4 +1,5 @@
 import { AlertCircle, Clock3, RotateCcw } from "lucide-react";
+import { useAcademicTerminology } from "@/features/academic/terminology";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { LifecycleProposal } from "../types";
@@ -20,6 +21,7 @@ function proposalLabel(type: LifecycleProposal["operation_type"]) {
 }
 
 export function TeacherProposalList({ proposals, loading, onResubmit }: TeacherProposalListProps) {
+	const { term } = useAcademicTerminology();
 	if (loading) {
 		return <Card className="mb-6 text-sm text-slate-500">Memuat pengajuan Anda…</Card>;
 	}
@@ -47,7 +49,7 @@ export function TeacherProposalList({ proposals, loading, onResubmit }: TeacherP
 								<div>
 									<div className="flex flex-wrap items-center gap-2">
 										<h3 className="font-bold text-slate-900">
-											{proposalLabel(proposal.operation_type)}
+											{term(proposalLabel(proposal.operation_type))}
 										</h3>
 										<span
 											className={`rounded-full px-2.5 py-1 text-xs font-semibold ${

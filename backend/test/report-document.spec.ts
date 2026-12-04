@@ -47,4 +47,16 @@ describe("shared report document", () => {
     expect(html).toContain("&lt;script&gt;");
     expect(html).toContain("&lt;b&gt;Uji&lt;/b&gt;");
   });
+  it("removes outer blank lines while preserving paragraphs in narratives", () => {
+    const html = renderReportDocument({ assessments: [{ area_name: "Bahasa" }], narratives: [{ name: "Bahasa", content: "\n  Paragraf pertama.\n\nParagraf kedua.\n\n" }] });
+    expect(html).toContain("<p>Paragraf pertama.\n\nParagraf kedua.</p>");
+  });
+  it("shows each recorded guardian name in the shared view and PDF document", () => {
+    const html = renderReportDocument({ guardians: [{ name: "Ibu Sari", relationship: "Ibu" }, { name: "Pak Budi", relationship: "Ayah" }, { name: " " }] });
+    expect(html).toContain("Nama orang tua/wali (Ibu)");
+    expect(html).toContain("Ibu Sari");
+    expect(html).toContain("Nama orang tua/wali (Ayah)");
+    expect(html).toContain("Pak Budi");
+    expect(html.match(/Nama orang tua\/wali/g)).toHaveLength(2);
+  });
 });

@@ -80,6 +80,7 @@ describe("ReportsController", () => {
       queries.push({ sql, values });
       if (sql.includes("FROM reports r JOIN schools school")) return { rows: [{ student_id: "student-1", semester_id: "semester-1" }] };
       if (sql.includes("FROM extracurricular_records")) return { rows: [{ activity_name: "Menari", grade: "A" }] };
+      if (sql.includes("FROM guardian_contacts")) return { rows: [{ name: "Ibu Sari", relationship: "Ibu" }] };
       return { rows: [] };
     } };
     const db = { transaction: async (callback: (input: typeof client) => Promise<unknown>, schoolId: string) => {
@@ -87,10 +88,27 @@ describe("ReportsController", () => {
       return callback(client);
     } };
     const controller = new ReportsController(new AuthService({} as never), db as never, {} as never, {} as never);
-    await expect(controller.editor(request, "report-1")).resolves.toMatchObject({ extracurricular: [{ activity_name: "Menari", grade: "A" }] });
+    await expect(controller.editor(request, "report-1")).resolves.toMatchObject({ extracurricular: [{ activity_name: "Menari", grade: "A" }], guardians: [{ name: "Ibu Sari", relationship: "Ibu" }] });
     const query = queries.find((item) => item.sql.includes("FROM extracurricular_records"));
     expect(query?.sql).toContain("school_id=$1 AND student_id=$2 AND semester_id=$3");
     expect(query?.values).toEqual(["school-1", "student-1", "semester-1"]);
+    const guardianQuery = queries.find((item) => item.sql.includes("FROM guardian_contacts"));
+    expect(guardianQuery?.sql).toContain("student_id=$1 AND school_id=$2");
+    expect(guardianQuery?.values).toEqual(["student-1", "school-1"]);
+  });
+
+  it("does not read guardians for a teacher without report access", async () => {
+    const queries: string[] = [];
+    const client = { query: async (sql: string) => {
+      queries.push(sql);
+      if (sql.includes("FROM reports r JOIN schools school")) return { rows: [{ student_id: "student-1", semester_id: "semester-1" }] };
+      return { rows: [], rowCount: 0 };
+    } };
+    const db = { transaction: async (callback: (input: typeof client) => Promise<unknown>) => callback(client) };
+    const controller = new ReportsController(new AuthService({} as never), db as never, {} as never, {} as never);
+    const teacher = { auth: { ...(request as any).auth, role: "TEACHER" } } as never;
+    await expect(controller.editor(teacher, "report-1")).rejects.toThrow("Anda bukan wali kelas");
+    expect(queries.some((sql) => sql.includes("FROM guardian_contacts"))).toBe(false);
   });
 
   it("limits review summaries to reviewers and the current school's reports", async () => {
@@ -348,6 +366,7 @@ describe("ReportsController", () => {
     const client = { query: async (sql: string, values: unknown[]) => {
       if (sql.includes("FROM extracurricular_records WHERE")) { queries.push({ sql, values }); return { rows: [{ activity_name: "Menari", grade: "A" }] }; }
       if (sql.includes("FROM portfolio_items WHERE")) { queries.push({ sql, values }); return { rows: [{ original_filename: "karya.jpg", caption: "Karya" }] }; }
+      if (sql.includes("FROM guardian_contacts WHERE")) { queries.push({ sql, values }); return { rows: [{ name: "Ibu Sari", relationship: "Ibu" }] }; }
       return base.query(sql, values);
     } };
     let snapshot: any;
@@ -355,6 +374,8 @@ describe("ReportsController", () => {
     await expect(controller.publishForActor(schoolAdminRequest.auth, "report-1")).rejects.toThrow();
     expect(snapshot.extracurricular).toEqual([{ activity_name: "Menari", grade: "A" }]);
     expect(snapshot.portfolio).toEqual([{ original_filename: "karya.jpg", caption: "Karya" }]);
+    expect(snapshot.guardians).toEqual([{ name: "Ibu Sari", relationship: "Ibu" }]);
+    expect(queries.find(({ sql }) => sql.includes("FROM guardian_contacts WHERE"))?.values).toEqual(["student-1", "school-1"]);
     expect(queries.find(({ sql }) => sql.includes("FROM extracurricular_records WHERE"))?.values).toEqual(["school-1", "student-1", "semester-1"]);
     expect(queries.find(({ sql }) => sql.includes("FROM portfolio_items WHERE"))?.values).toEqual(["school-1", "report-1"]);
   });

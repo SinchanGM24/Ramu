@@ -12,6 +12,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { api, ApiError } from "@/lib/api";
 import { FormalAssessmentTable } from "./presentation/formal-assessment-table";
 import { ReportScaleLegend } from "./presentation/report-scale-legend";
+import { ReportGuardians } from "./presentation/report-guardians";
 import { ReportSemesterInformation } from "./presentation/report-semester-information";
 import { PublishedReportPage } from "./published-report-page";
 import { getReportReturnTarget } from "./utils/report-navigation";
@@ -32,6 +33,7 @@ type Data = {
 	} | null;
 	attendance: { sick_days: number; permission_days: number; unexcused_days: number } | null;
 	extracurricular: { activity_name: string; grade: string }[];
+	guardians?: { name?: string | null; relationship?: string | null }[];
 };
 
 type PublishedVersionState = { current_status: string };
@@ -125,6 +127,7 @@ function ReportPreviewContent({ id }: { id: string }) {
 						Nama: <b>{data.report.student_name}</b> · Nomor induk:{" "}
 						{data.report.student_number || "-"} · {data.report.semester_name}
 					</p>
+					<ReportGuardians guardians={data.guardians} />
 				</header>
 				<ReportScaleLegend />
 				{data.areas.map((area, index) => (

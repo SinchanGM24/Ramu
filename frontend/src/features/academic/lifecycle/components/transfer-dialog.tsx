@@ -1,4 +1,6 @@
 "use client";
+import { useAcademicTerminology } from "@/features/academic/terminology";
+
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -22,6 +24,7 @@ export function TransferDialog({
 	isTeacher: boolean;
 	initialProposal?: LifecycleProposal | null;
 }) {
+	const { term } = useAcademicTerminology();
 	const previousItems = initialProposal?.payload.items ?? [];
 	const [defaultTarget, setDefaultTarget] = useState(previousItems[0]?.targetClassGroupId ?? "");
 	const [destinations, setDestinations] = useState<Record<string, string>>(
@@ -71,7 +74,7 @@ export function TransferDialog({
 	}
 	return (
 		<LifecycleActionPanel
-			title={initialProposal ? "Perbaiki pengajuan perpindahan" : "Atur perpindahan kelas"}
+			title={initialProposal ? "Perbaiki pengajuan perpindahan" : term("Atur perpindahan kelas")}
 			onClose={onClose}
 		>
 			{initialProposal?.review_note ? (
@@ -81,13 +84,13 @@ export function TransferDialog({
 			) : null}
 			<div className="mt-5 grid gap-3 md:grid-cols-2">
 				<label className="text-sm font-medium">
-					Kelas tujuan default
+					{term("\n\t\t\t\t\tKelas tujuan default\n\t\t\t\t\t")}
 					<select
 						value={defaultTarget}
 						onChange={(event) => setDefaultTarget(event.target.value)}
 						className="mt-1 w-full rounded-xl border p-3"
 					>
-						<option value="">Pilih kelas</option>
+						<option value="">{term("Pilih kelas")}</option>
 						{classGroups.data?.map((group) => (
 							<option key={group.id} value={group.id}>
 								{group.name}

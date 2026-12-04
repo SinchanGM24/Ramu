@@ -1,4 +1,5 @@
 "use client";
+import { useAcademicTerminology } from "@/features/academic/terminology";
 
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -20,6 +21,7 @@ export function ClassManagementDialog({
 	period: ClassPeriod;
 	onClose: () => void;
 }) {
+	const { term } = useAcademicTerminology();
 	const queryClient = useQueryClient();
 	const [teacher, setTeacher] = useState("");
 	const [error, setError] = useState("");
@@ -98,7 +100,9 @@ export function ClassManagementDialog({
 			await queryClient.invalidateQueries({ queryKey: ["academic", "class-periods"] });
 		} catch (reason) {
 			setIsActive(!checked);
-			setError(reason instanceof Error ? reason.message : "Status kelas tidak dapat diperbarui.");
+			setError(
+				reason instanceof Error ? reason.message : term("Status kelas tidak dapat diperbarui."),
+			);
 		} finally {
 			setUpdatingStatus(false);
 		}
@@ -113,7 +117,7 @@ export function ClassManagementDialog({
 			setDeleteConfirmationOpen(false);
 			onClose();
 		} catch (reason) {
-			setError(reason instanceof Error ? reason.message : "Kelas tidak dapat dihapus.");
+			setError(reason instanceof Error ? reason.message : term("Kelas tidak dapat dihapus."));
 		} finally {
 			setDeletingClass(false);
 			setDeleteConfirmationOpen(false);
@@ -123,9 +127,11 @@ export function ClassManagementDialog({
 	return (
 		<>
 			<ModalDialog
-				eyebrow="Kelas tahun ajaran"
+				eyebrow={term("Kelas tahun ajaran")}
 				title={`Kelola ${period.name}`}
-				description="Atur guru yang bekerja pada kelas ini untuk tahun ajaran yang sedang dipilih."
+				description={term(
+					"Atur guru yang bekerja pada kelas ini untuk tahun ajaran yang sedang dipilih.",
+				)}
 				onClose={onClose}
 				labelledBy="class-management-title"
 				contentClassName="mx-auto my-8 w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl"
@@ -139,22 +145,22 @@ export function ClassManagementDialog({
 					</span>
 					<p>
 						<span className="font-semibold text-slate-800">{period.student_count || 0} murid</span>{" "}
-						saat ini ditempatkan pada kelas ini.
+						{term("\n\t\t\t\t\t\tsaat ini ditempatkan pada kelas ini.\n\t\t\t\t\t")}
 					</p>
 				</div>
 
 				<div className="mt-4 flex items-center justify-between rounded-xl border border-slate-200 px-3 py-3">
 					<div>
-						<p className="text-sm font-semibold text-slate-700">Status kelas</p>
+						<p className="text-sm font-semibold text-slate-700">{term("Status kelas")}</p>
 						<p className="text-xs text-slate-500">
-							{isActive ? "Kelas dapat digunakan" : "Kelas tidak dapat digunakan"}
+							{isActive ? term("Kelas dapat digunakan") : term("Kelas tidak dapat digunakan")}
 						</p>
 					</div>
 					<Switch
 						checked={isActive}
 						disabled={updatingStatus}
 						onChange={(checked) => void updateStatus(checked)}
-						aria-label="Ubah status kelas"
+						aria-label={term("Ubah status kelas")}
 					/>
 				</div>
 
@@ -163,7 +169,9 @@ export function ClassManagementDialog({
 						<div>
 							<h3 className="font-semibold text-slate-900">Guru yang ditugaskan</h3>
 							<p className="mt-1 text-sm text-slate-500">
-								Semua guru aktif dapat mengisi raport murid pada kelas ini.
+								{term(
+									"\n\t\t\t\t\t\t\t\tSemua guru aktif dapat mengisi raport murid pada kelas ini.\n\t\t\t\t\t\t\t",
+								)}
 							</p>
 						</div>
 						<span className="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700">
@@ -195,7 +203,7 @@ export function ClassManagementDialog({
 						</div>
 					) : (
 						<p className="mt-3 rounded-xl border border-dashed border-slate-200 px-3 py-4 text-sm text-slate-500">
-							Belum ada guru yang ditugaskan pada kelas ini.
+							{term("\n\t\t\t\t\t\t\tBelum ada guru yang ditugaskan pada kelas ini.\n\t\t\t\t\t\t")}
 						</p>
 					)}
 				</section>
@@ -208,7 +216,9 @@ export function ClassManagementDialog({
 						Tugaskan guru
 					</label>
 					<p className="mt-1 text-sm text-slate-500">
-						Pilih guru aktif yang belum ditugaskan pada kelas ini.
+						{term(
+							"\n\t\t\t\t\t\tPilih guru aktif yang belum ditugaskan pada kelas ini.\n\t\t\t\t\t",
+						)}
 					</p>
 					<div className="mt-3 flex flex-col gap-2 sm:flex-row">
 						<select
@@ -240,7 +250,9 @@ export function ClassManagementDialog({
 					<div>
 						<h3 className="text-sm font-semibold text-red-800">Tindakan berisiko</h3>
 						<p className="mt-1 text-sm text-slate-500">
-							Hapus kelas hanya jika kelas ini tidak lagi diperlukan.
+							{term(
+								"\n\t\t\t\t\t\t\tHapus kelas hanya jika kelas ini tidak lagi diperlukan.\n\t\t\t\t\t\t",
+							)}
 						</p>
 					</div>
 					<Button
@@ -250,14 +262,14 @@ export function ClassManagementDialog({
 						onClick={() => setDeleteConfirmationOpen(true)}
 					>
 						<Trash2 className="size-4" />
-						Hapus kelas
+						{term("\n\t\t\t\t\t\tHapus kelas\n\t\t\t\t\t")}
 					</Button>
 				</section>
 			</ModalDialog>
 			<ConfirmationDialog
 				open={Boolean(assignmentToEnd)}
 				title="Akhiri penugasan guru?"
-				description={`Guru ${assignmentToEnd?.teacher_name ?? "ini"} tidak lagi dapat mengelola raport kelas ${period.name}.`}
+				description={`Guru ${assignmentToEnd?.teacher_name ?? "ini"} ${term("tidak lagi dapat mengelola raport kelas")} ${period.name}.`}
 				confirmLabel="Akhiri penugasan"
 				confirmVariant="danger"
 				pending={Boolean(endingAssignmentId)}
@@ -269,8 +281,10 @@ export function ClassManagementDialog({
 			<ConfirmationDialog
 				open={deleteConfirmationOpen}
 				title={`Hapus ${period.name}?`}
-				description="Kelas yang sudah memiliki penempatan murid atau riwayat akademik tidak dapat dihapus."
-				confirmLabel="Hapus kelas"
+				description={term(
+					"Kelas yang sudah memiliki penempatan murid atau riwayat akademik tidak dapat dihapus.",
+				)}
+				confirmLabel={term("Hapus kelas")}
 				confirmVariant="danger"
 				pending={deletingClass}
 				onCancel={() => setDeleteConfirmationOpen(false)}

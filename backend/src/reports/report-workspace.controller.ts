@@ -383,7 +383,7 @@ export class ReportWorkspaceController {
           semester_id: string;
           status: string;
         }>(
-          "SELECT id,student_id,semester_id,status FROM reports WHERE id=$1 AND school_id=$2",
+          "SELECT id,student_id,semester_id,status FROM reports WHERE id=$1 AND school_id=$2 FOR UPDATE",
           [id, actor.schoolId],
         )
       ).rows[0];
@@ -401,8 +401,8 @@ export class ReportWorkspaceController {
         throw new BadRequestException(completenessError(completeness));
       const saved = (
         await client.query(
-          "UPDATE reports SET status='SUBMITTED',submitted_at=now(),updated_at=now() WHERE id=$1 RETURNING *",
-          [id],
+          "UPDATE reports SET status='SUBMITTED',submitted_at=now(),updated_at=now() WHERE id=$1 AND school_id=$2 RETURNING *",
+          [id, actor.schoolId],
         )
       ).rows[0];
       await this.audit.record(

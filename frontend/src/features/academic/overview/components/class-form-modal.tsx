@@ -1,3 +1,4 @@
+import { useAcademicTerminology } from "@/features/academic/terminology";
 import { FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { ModalDialog } from "@/components/shared/modal-dialog";
@@ -14,10 +15,11 @@ export function ClassFormModal({
 	onClose: () => void;
 	onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }) {
+	const { term } = useAcademicTerminology();
 	return (
 		<ModalDialog
-			title="Tambah kelas"
-			description={`Kelas akan tersedia pada tahun ajaran ${yearName}.`}
+			title={term("Tambah kelas")}
+			description={`${term("Kelas akan tersedia pada tahun ajaran")} ${yearName}.`}
 			onClose={onClose}
 			labelledBy="class-create-title"
 			contentClassName="mx-auto my-8 w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl"
@@ -27,16 +29,22 @@ export function ClassFormModal({
 		>
 			<form onSubmit={onSubmit} className="space-y-4">
 				<label className="block text-sm font-semibold text-slate-700">
-					Nama kelas
+					{term("\n\t\t\t\t\tNama kelas\n\t\t\t\t\t")}
 					<span className="mt-1.5 block">
-						<input required name="name" placeholder="Kelas Apel" className={inputClass} autoFocus />
+						<input
+							required
+							name="name"
+							placeholder={term("Kelas Apel")}
+							className={inputClass}
+							autoFocus
+						/>
 					</span>
 				</label>
 				<div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
 					<Button type="button" variant="ghost" onClick={onClose}>
 						Batal
 					</Button>
-					<Button type="submit">Simpan kelas</Button>
+					<Button type="submit">{term("Simpan kelas")}</Button>
 				</div>
 			</form>
 		</ModalDialog>

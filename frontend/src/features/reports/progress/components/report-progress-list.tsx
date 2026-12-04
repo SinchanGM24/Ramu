@@ -1,3 +1,4 @@
+import { useAcademicTerminology } from "@/features/academic/terminology";
 import Link from "next/link";
 import { Search, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -50,6 +51,7 @@ export function ReportProgressList({
 	onRetry,
 	onSearchChange,
 }: Props) {
+	const { term } = useAcademicTerminology();
 	return (
 		<Card className="overflow-hidden p-0">
 			<div className="flex flex-col gap-4 border-b border-[#e7e7dc] px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
@@ -79,13 +81,13 @@ export function ReportProgressList({
 					/>
 				</label>
 				<label>
-					<span className="sr-only">Filter kelas</span>
+					<span className="sr-only">{term("Filter kelas")}</span>
 					<select
 						value={classGroupId}
 						onChange={(event) => onClassGroupIdChange(event.target.value)}
 						className="w-full rounded-xl border border-[#dfe3d9] bg-[#fffefa] px-3 py-2.5 text-sm text-[#17251b]"
 					>
-						<option value="">Semua kelas</option>
+						<option value="">{term("Semua kelas")}</option>
 						{classes.map((item) => (
 							<option key={item.id} value={item.id}>
 								{item.name}
@@ -145,7 +147,7 @@ export function ReportProgressList({
 												{item.name}
 											</p>
 											<p className="mt-1 text-xs font-normal text-[#637065]">
-												{item.class_name || "Kelas belum tersedia"}
+												{item.class_name || term("Kelas belum tersedia")}
 											</p>
 											{item.status === "REVISION_REQUIRED" ? (
 												<ReportRevisionNote compact note={item.revision_note} />
@@ -211,7 +213,7 @@ export function ReportProgressList({
 									<div>
 										<h3 className="font-semibold text-[#17251b]">{item.name}</h3>
 										<p className="mt-1 text-xs text-[#637065]">
-											{item.class_name || "Kelas belum tersedia"}
+											{item.class_name || term("Kelas belum tersedia")}
 										</p>
 										{item.status === "REVISION_REQUIRED" ? (
 											<ReportRevisionNote compact note={item.revision_note} />

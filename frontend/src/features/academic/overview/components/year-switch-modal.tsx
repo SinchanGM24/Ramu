@@ -1,3 +1,4 @@
+import { useAcademicTerminology } from "@/features/academic/terminology";
 import { useState } from "react";
 import { ModalDialog } from "@/components/shared/modal-dialog";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,7 @@ export function YearSwitchModal({
 	onActivate: (yearId: string, semesterId: string) => Promise<void>;
 	onClose: () => void;
 }) {
+	const { term } = useAcademicTerminology();
 	const [selectedId, setSelectedId] = useState(activeId || "");
 	const [selectedSemesterId, setSelectedSemesterId] = useState(activeSemesterId || "");
 	const [search, setSearch] = useState("");
@@ -135,7 +137,9 @@ export function YearSwitchModal({
 				) : null}
 			</div>
 			<p className="mt-4 rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600">
-				Konteks aktif menentukan kelas, murid, dan raport yang dapat dikerjakan guru.
+				{term(
+					"\n\t\t\t\tKonteks aktif menentukan kelas, murid, dan raport yang dapat dikerjakan guru.\n\t\t\t",
+				)}
 			</p>
 			<div className="mt-5 flex justify-end gap-2 border-t border-slate-100 pt-4">
 				<Button type="button" variant="ghost" onClick={onClose}>

@@ -1,10 +1,12 @@
+import { useAcademicTerminology } from "@/features/academic/terminology";
 import { Card } from "@/components/ui/card";
 import type { Analytics } from "../types";
 
 export function ClassProgressList({ classes }: { classes: Analytics["classes"] }) {
+	const { term } = useAcademicTerminology();
 	return (
 		<Card>
-			<h2 className="font-bold">Progres raport per kelas</h2>
+			<h2 className="font-bold">{term("Progres raport per kelas")}</h2>
 			<p className="mt-1 text-sm text-[#637065]">
 				Jumlah murid aktif dan raport pada setiap tahap.
 			</p>
@@ -21,7 +23,7 @@ export function ClassProgressList({ classes }: { classes: Analytics["classes"] }
 					</colgroup>
 					<thead className="border-b border-[#e7e7dc] text-[#637065]">
 						<tr>
-							<th className="px-3 py-3">Kelas</th>
+							<th className="px-3 py-3">{term("Kelas")}</th>
 							<th className="px-3 py-3">Murid</th>
 							<th className="px-3 py-3">Belum dibuat</th>
 							<th className="px-3 py-3">Draf</th>
@@ -46,7 +48,9 @@ export function ClassProgressList({ classes }: { classes: Analytics["classes"] }
 						) : (
 							<tr>
 								<td colSpan={7} className="px-3 py-8 text-center">
-									Belum ada kelas pada tahun ajaran aktif.
+									{term(
+										"\n\t\t\t\t\t\t\t\t\tBelum ada kelas pada tahun ajaran aktif.\n\t\t\t\t\t\t\t\t",
+									)}
 								</td>
 							</tr>
 						)}
@@ -68,7 +72,9 @@ export function ClassProgressList({ classes }: { classes: Analytics["classes"] }
 						</article>
 					))
 				) : (
-					<p className="py-6 text-sm text-[#637065]">Belum ada kelas pada tahun ajaran aktif.</p>
+					<p className="py-6 text-sm text-[#637065]">
+						{term("Belum ada kelas pada tahun ajaran aktif.")}
+					</p>
 				)}
 			</div>
 		</Card>

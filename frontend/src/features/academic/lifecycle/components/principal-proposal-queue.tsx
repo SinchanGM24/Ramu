@@ -1,4 +1,5 @@
 "use client";
+import { useAcademicTerminology } from "@/features/academic/terminology";
 
 import Link from "next/link";
 import { useState } from "react";
@@ -20,6 +21,7 @@ export function PrincipalProposalQueue({
 	pending,
 	onDecide,
 }: PrincipalProposalQueueProps) {
+	const { term } = useAcademicTerminology();
 	const [notes, setNotes] = useState<Record<string, string>>({});
 
 	return (
@@ -43,7 +45,9 @@ export function PrincipalProposalQueue({
 							<div className="flex flex-wrap items-start justify-between gap-3">
 								<div>
 									<h2 className="font-bold">
-										{proposal.operation_type === "TRANSFER" ? "Perpindahan kelas" : "Kelulusan"}
+										{proposal.operation_type === "TRANSFER"
+											? term("Perpindahan kelas")
+											: "Kelulusan"}
 									</h2>
 									<p className="mt-1 text-sm text-slate-500">
 										Diajukan oleh {proposal.requester_name} · {proposal.students.length} murid

@@ -2,6 +2,7 @@ import { Card } from "@/components/ui/card";
 import { PaginationControls } from "@/components/shared/pagination-controls";
 import type { ActivityResult } from "../types";
 import { activityDate, activityLabel } from "../utils";
+import { useAcademicTerminology } from "@/features/academic/terminology";
 
 export function ActivityList({
 	data,
@@ -18,6 +19,7 @@ export function ActivityList({
 	onPageChange: (page: number) => void;
 	onRetry: () => void;
 }) {
+	const { term } = useAcademicTerminology();
 	const message = loading
 		? "Memuat aktivitas…"
 		: error
@@ -66,7 +68,7 @@ export function ActivityList({
 									className="border-b border-[#e7e7dc] hover:bg-brand-50/35"
 								>
 									<td className="px-3 py-4">{activityDate(item.created_at)}</td>
-									<td className="px-3 py-4">{activityLabel(item.action)}</td>
+									<td className="px-3 py-4">{term(activityLabel(item.action))}</td>
 									<td className="px-3 py-4">{item.actor_name || "Tidak tersedia"}</td>
 									<td className="px-3 py-4">{item.student_name || "—"}</td>
 									<td className="break-words px-3 py-4">{item.reason || "—"}</td>
@@ -92,7 +94,7 @@ export function ActivityList({
 							key={`${item.action}-${item.id}`}
 							className="rounded-xl border border-[#e7e7dc] p-4 text-sm"
 						>
-							<h3 className="font-semibold">{activityLabel(item.action)}</h3>
+							<h3 className="font-semibold">{term(activityLabel(item.action))}</h3>
 							<p className="mt-1 text-[#637065]">
 								{activityDate(item.created_at)} · {item.actor_name || "Tidak tersedia"}
 							</p>

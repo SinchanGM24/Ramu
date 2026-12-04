@@ -1,4 +1,5 @@
 "use client";
+import { useAcademicTerminology } from "@/features/academic/terminology";
 
 import { type ReactNode, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -16,6 +17,7 @@ import { useStudentDirectory } from "./hooks/use-student-directory";
 import type { AdmissionRequest, StudentTab } from "./types";
 
 export function StudentsPage() {
+	const { term } = useAcademicTerminology();
 	const queryClient = useQueryClient();
 	const [tab, setTab] = useState<StudentTab>("students");
 	const [modalOpen, setModalOpen] = useState(false);
@@ -62,8 +64,10 @@ export function StudentsPage() {
 				title="Murid"
 				description={
 					isTeacher
-						? "Lihat dan lengkapi data murid pada kelas penugasan Anda. Murid baru menunggu persetujuan Admin Sekolah."
-						: "Kelola data murid, penempatan kelas, dan tinjau pengajuan murid dari guru."
+						? term(
+								"Lihat dan lengkapi data murid pada kelas penugasan Anda. Murid baru menunggu persetujuan Admin Sekolah.",
+							)
+						: term("Kelola data murid, penempatan kelas, dan tinjau pengajuan murid dari guru.")
 				}
 				action={
 					<Button

@@ -1,3 +1,4 @@
+import { useAcademicTerminology } from "@/features/academic/terminology";
 import { CalendarDays, Plus, School } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -14,13 +15,16 @@ export function ActiveYearCard({
 	onCreate: () => void;
 	onChange: () => void;
 }) {
+	const { term } = useAcademicTerminology();
 	if (!activeYear)
 		return (
 			<Card className="border-dashed border-brand-200 bg-brand-50/40 text-center">
 				<School className="mx-auto text-brand-600" />
 				<h2 className="mt-3 font-bold text-brand-950">Mulai dengan tahun ajaran pertama</h2>
 				<p className="mt-1 text-sm text-[#637065]">
-					Kelas dan penempatan murid dibuat dalam konteks tahun ajaran.
+					{term(
+						"\n\t\t\t\t\tKelas dan penempatan murid dibuat dalam konteks tahun ajaran.\n\t\t\t\t",
+					)}
 				</p>
 				<Button className="mt-4" onClick={onCreate}>
 					<Plus size={16} />
