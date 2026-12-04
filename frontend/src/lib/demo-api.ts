@@ -574,12 +574,30 @@ export function demoResponse(path: string, options: RequestInit): unknown {
 	if (pathname === "/academic/years")
 		return [{ id: academicYearId, name: "2026", is_active: true }];
 	if (pathname === "/academic/class-groups") return classGroups;
+	const classGroupMatch = pathname.match(/^\/academic\/class-groups\/([^/]+)$/);
+	if (classGroupMatch && method === "POST") {
+		const group = classGroups.find((item) => item.id === classGroupMatch[1]);
+		if (!group) throw new Error("Kelompok tidak ditemukan.");
+		const input = JSON.parse(String(options.body)) as { name?: string; isActive?: boolean };
+		if (input.name !== undefined) {
+			const nextName = input.name.trim();
+			if (nextName.length < 2 || nextName.length > 100)
+				throw new Error("Nama harus terdiri dari 2 sampai 100 karakter.");
+			if (classGroups.some((item) => item.id !== group.id && item.name === nextName))
+				throw new Error("Nama kelompok sudah digunakan di sekolah ini.");
+			for (const student of [...activeStudents, ...archivedStudents])
+				if (student.class_name === group.name) student.class_name = nextName;
+			group.name = nextName;
+		}
+		if (input.isActive !== undefined) group.is_active = input.isActive;
+		return { ...group };
+	}
 	if (pathname === "/academic/class-periods") {
 		return classGroups.map((group, index) => ({
 			id: `demo-class-${index + 1}`,
 			class_group_id: group.id,
 			name: group.name,
-			is_active: true,
+			is_active: group.is_active,
 			academic_year_name: "2026",
 			teacher_names: index === 0 ? "Guru Aisyah, Guru Budi" : "Guru Citra",
 			student_count: 20,

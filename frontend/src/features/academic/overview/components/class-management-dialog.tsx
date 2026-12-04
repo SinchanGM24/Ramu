@@ -9,7 +9,9 @@ import { ModalDialog } from "@/components/shared/modal-dialog";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { api } from "@/lib/api";
+import { authSessionQueryOptions } from "@/features/auth/session";
 import type { ClassPeriod, StaffMember, TeacherAssignment } from "../types";
+import { ClassNameEditor } from "./class-name-editor";
 
 const inputClass =
 	"w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100";
@@ -22,10 +24,12 @@ export function ClassManagementDialog({
 	onClose: () => void;
 }) {
 	const { term } = useAcademicTerminology();
+	const session = useQuery(authSessionQueryOptions);
 	const queryClient = useQueryClient();
 	const [teacher, setTeacher] = useState("");
 	const [error, setError] = useState("");
 	const [isActive, setIsActive] = useState(period.is_active);
+	const [name, setName] = useState(period.name);
 	const [addingTeacher, setAddingTeacher] = useState(false);
 	const [endingAssignmentId, setEndingAssignmentId] = useState<string | null>(null);
 	const [updatingStatus, setUpdatingStatus] = useState(false);
@@ -95,7 +99,7 @@ export function ClassManagementDialog({
 		try {
 			await api(`/academic/class-groups/${period.class_group_id}`, {
 				method: "POST",
-				body: JSON.stringify({ name: period.name, isActive: checked }),
+				body: JSON.stringify({ isActive: checked }),
 			});
 			await queryClient.invalidateQueries({ queryKey: ["academic", "class-periods"] });
 		} catch (reason) {
@@ -128,7 +132,7 @@ export function ClassManagementDialog({
 		<>
 			<ModalDialog
 				eyebrow={term("Kelas tahun ajaran")}
-				title={`Kelola ${period.name}`}
+				title={`Kelola ${name}`}
 				description={term(
 					"Atur guru yang bekerja pada kelas ini untuk tahun ajaran yang sedang dipilih.",
 				)}
@@ -148,6 +152,9 @@ export function ClassManagementDialog({
 						{term("\n\t\t\t\t\t\tsaat ini ditempatkan pada kelas ini.\n\t\t\t\t\t")}
 					</p>
 				</div>
+				{session.data?.role === "SCHOOL_ADMIN" ? (
+					<ClassNameEditor groupId={period.class_group_id} name={name} onRenamed={setName} />
+				) : null}
 
 				<div className="mt-4 flex items-center justify-between rounded-xl border border-slate-200 px-3 py-3">
 					<div>
@@ -269,7 +276,7 @@ export function ClassManagementDialog({
 			<ConfirmationDialog
 				open={Boolean(assignmentToEnd)}
 				title="Akhiri penugasan guru?"
-				description={`Guru ${assignmentToEnd?.teacher_name ?? "ini"} ${term("tidak lagi dapat mengelola raport kelas")} ${period.name}.`}
+				description={`Guru ${assignmentToEnd?.teacher_name ?? "ini"} ${term("tidak lagi dapat mengelola raport kelas")} ${name}.`}
 				confirmLabel="Akhiri penugasan"
 				confirmVariant="danger"
 				pending={Boolean(endingAssignmentId)}
@@ -280,7 +287,7 @@ export function ClassManagementDialog({
 			/>
 			<ConfirmationDialog
 				open={deleteConfirmationOpen}
-				title={`Hapus ${period.name}?`}
+				title={`Hapus ${name}?`}
 				description={term(
 					"Kelas yang sudah memiliki penempatan murid atau riwayat akademik tidak dapat dihapus.",
 				)}

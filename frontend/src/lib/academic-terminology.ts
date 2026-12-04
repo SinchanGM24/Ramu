@@ -14,6 +14,7 @@ export function translateAcademicText(text: string, terminology: GroupTerminolog
 
 export const academicErrorMessages = new Set([
 	"Kelas tidak ditemukan.",
+	"Nama kelas sudah digunakan di sekolah ini.",
 	"Kelas yang sudah dipakai pada tahun ajaran tidak dapat dihapus. Nonaktifkan kelas tersebut.",
 	"Kelas yang masih memiliki murid aktif tidak dapat dihapus.",
 	"Kelas tersebut sudah ada pada tahun ajaran ini.",
