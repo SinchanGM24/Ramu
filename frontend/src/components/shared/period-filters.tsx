@@ -1,4 +1,5 @@
 "use client";
+import { useSchoolTimeZone } from "@/features/settings/school-time-zone";
 
 const months = [
 	"Januari",
@@ -28,13 +29,10 @@ export function PeriodFilters({
 	onMonthChange: (value: string) => void;
 	onYearChange: (value: string) => void;
 }) {
+	const timeZone = useSchoolTimeZone();
 	const currentYear = Math.min(
 		2100,
-		Number(
-			new Intl.DateTimeFormat("en", { year: "numeric", timeZone: "Asia/Jakarta" }).format(
-				new Date(),
-			),
-		),
+		Number(new Intl.DateTimeFormat("en", { year: "numeric", timeZone }).format(new Date())),
 	);
 	return (
 		<div className="my-4 grid gap-3 sm:max-w-md sm:grid-cols-2">

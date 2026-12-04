@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Check, ExternalLink } from "lucide-react";
 import { ModalDialog } from "@/components/shared/modal-dialog";
 import { Button } from "@/components/ui/button";
+import { useSchoolTimeZone } from "@/features/settings/school-time-zone";
 import { reportPreviewHref } from "@/features/reports/utils/report-navigation";
 import { RevisionRequestForm } from "./revision-request-form";
 import { ReviewStatus } from "./review-status";
@@ -31,6 +32,7 @@ export function ReviewDetailDialog({
 	onRequestRevision,
 	onStartReview,
 }: ReviewDetailDialogProps) {
+	const timeZone = useSchoolTimeZone();
 	return (
 		<ModalDialog
 			labelledBy="review-detail-dialog-title"
@@ -53,7 +55,10 @@ export function ReviewDetailDialog({
 				<SummaryItem label="Semester" value={report.semester_name} />
 				<SummaryItem label="Status" value={<ReviewStatus status={report.status} />} />
 				<div className="sm:col-span-3">
-					<SummaryItem label="Dikirim untuk ditinjau" value={submittedAt(report.submitted_at)} />
+					<SummaryItem
+						label="Dikirim untuk ditinjau"
+						value={submittedAt(report.submitted_at, timeZone)}
+					/>
 				</div>
 			</section>
 			<ReviewSummarySection reportId={report.id} />
@@ -105,9 +110,11 @@ function SummaryItem({ label, value }: { label: string; value: React.ReactNode }
 	);
 }
 
-function submittedAt(value: string | null) {
+function submittedAt(value: string | null, timeZone: string) {
 	if (!value) return "Belum tersedia";
-	return new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short" }).format(
-		new Date(value),
-	);
+	return new Intl.DateTimeFormat("id-ID", {
+		dateStyle: "medium",
+		timeStyle: "short",
+		timeZone,
+	}).format(new Date(value));
 }

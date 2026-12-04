@@ -13,6 +13,7 @@ import { FormalAssessmentTable } from "./presentation/formal-assessment-table";
 import { ReportScaleLegend } from "./presentation/report-scale-legend";
 import { ReportGuardians } from "./presentation/report-guardians";
 import { ReportResponsePanel } from "./components/report-response-panel";
+import { useSchoolTimeZone } from "@/features/settings/school-time-zone";
 
 type SnapshotAssessment = {
 	area_name: string;
@@ -61,6 +62,7 @@ export function PublishedReportPage({
 	id: string;
 	returnTarget?: { href: string; label: string };
 }) {
+	const timeZone = useSchoolTimeZone();
 	const session = useQuery(authSessionQueryOptions);
 	const query = useQuery({
 		queryKey: ["published-report", id],
@@ -82,9 +84,10 @@ export function PublishedReportPage({
 	const narratives = new Map(
 		(snapshot.narratives ?? []).map((narrative) => [narrative.name, narrative.content]),
 	);
-	const publishedDate = new Intl.DateTimeFormat("id-ID", { dateStyle: "long" }).format(
-		new Date(publishedAt),
-	);
+	const publishedDate = new Intl.DateTimeFormat("id-ID", {
+		dateStyle: "long",
+		timeZone,
+	}).format(new Date(publishedAt));
 	const logoUrl = snapshot.school?.logo_storage_key
 		? `${API_URL}/api/reports/${id}/published-logo`
 		: null;

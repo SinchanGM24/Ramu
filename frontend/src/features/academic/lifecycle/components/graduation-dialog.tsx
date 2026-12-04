@@ -2,10 +2,11 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { localDate } from "@/lib/local-date";
+import { useSchoolTimeZone } from "@/features/settings/school-time-zone";
 import { LifecycleActionPanel } from "./lifecycle-action-panel";
 import type { LifecycleProposal, LifecycleStudent } from "../types";
 
-const today = () => new Date().toISOString().slice(0, 10);
 export function GraduationDialog({
 	students,
 	onClose,
@@ -21,7 +22,10 @@ export function GraduationDialog({
 	isTeacher: boolean;
 	initialProposal?: LifecycleProposal | null;
 }) {
-	const [effectiveOn, setEffectiveOn] = useState(initialProposal?.payload.effectiveOn ?? today());
+	const timeZone = useSchoolTimeZone();
+	const [effectiveOn, setEffectiveOn] = useState(
+		initialProposal?.payload.effectiveOn ?? localDate(new Date(), timeZone),
+	);
 	const [reason, setReason] = useState(initialProposal?.reason ?? "");
 	const [saving, setSaving] = useState(false);
 	async function submit() {

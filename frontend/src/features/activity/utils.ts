@@ -12,10 +12,10 @@ const labels: Record<string, string> = {
 export function activityLabel(action: string) {
 	return labels[action] || "Perubahan administrasi murid";
 }
-export function activityDate(value: string) {
+export function activityDate(value: string, timeZone: string) {
 	return new Intl.DateTimeFormat("id-ID", {
 		dateStyle: "medium",
 		timeStyle: "short",
-		timeZone: "Asia/Jakarta",
+		timeZone,
 	}).format(new Date(value));
 }

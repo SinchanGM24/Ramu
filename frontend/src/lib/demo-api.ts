@@ -1,4 +1,5 @@
 import { demoParentProfileByToken } from "./demo-parent-reports";
+import { DOMICILE_TIME_ZONE } from "./local-date";
 
 const reportId = "demo-report";
 const studentId = "demo-student";
@@ -15,6 +16,7 @@ let demoGuardians = [
 ];
 const semesterId = "demo-semester";
 const academicYearId = "demo-year";
+let demoSchoolTimeZone = DOMICILE_TIME_ZONE;
 let reviewStatus: "SUBMITTED" | "IN_REVIEW" | "APPROVED" = "SUBMITTED";
 let verifiedDemoParentToken: string | null = null;
 
@@ -448,7 +450,7 @@ function periodPage<T>(request: URL, items: T[], dateOf: (item: T) => string) {
 	const currentPage = Math.max(1, Number(request.searchParams.get("page")) || 1);
 	const filtered = items.filter((item) => {
 		const parts = new Intl.DateTimeFormat("en-CA", {
-			timeZone: "Asia/Jakarta",
+			timeZone: demoSchoolTimeZone,
 			year: "numeric",
 			month: "numeric",
 		}).formatToParts(new Date(dateOf(item)));
@@ -496,6 +498,7 @@ export function demoResponse(path: string, options: RequestInit): unknown {
 			name: "Admin Sekolah",
 			email: demoSession.email,
 			phone: "0812-0000-0000",
+			time_zone: demoSchoolTimeZone,
 			role: demoSession.role,
 		};
 	}
@@ -542,11 +545,13 @@ export function demoResponse(path: string, options: RequestInit): unknown {
 	}
 	if (pathname === "/schools/current") {
 		const data = typeof options.body === "string" ? JSON.parse(options.body) : {};
+		if (typeof data.timeZone === "string") demoSchoolTimeZone = data.timeZone;
 		return {
 			id: "demo-school",
 			name: data.name || "TK Contoh Ceria",
 			address: data.address || "Kota Contoh",
 			phone: data.phone || "0812-0000-0000",
+			time_zone: demoSchoolTimeZone,
 			has_logo: false,
 		};
 	}

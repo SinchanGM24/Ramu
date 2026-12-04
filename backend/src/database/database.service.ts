@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import { Pool, PoolClient, QueryResultRow } from "pg";
+import { DOMICILE_TIME_ZONE } from "../common/local-date";
 
 export type DatabaseRoleSecurity = {
   roleName: string;
@@ -168,6 +169,12 @@ export class DatabaseService implements OnModuleDestroy, OnModuleInit {
         await client.query("SELECT set_config('app.school_id', $1, true)", [
           schoolId,
         ]);
+      if (schoolId) {
+        const result = await client.query<{ time_zone: string }>("SELECT time_zone FROM schools WHERE id=$1", [schoolId]);
+        await client.query("SELECT set_config('TimeZone', $1, true)", [result.rows[0]?.time_zone ?? DOMICILE_TIME_ZONE]);
+      } else {
+        await client.query("SELECT set_config('TimeZone', $1, true)", [DOMICILE_TIME_ZONE]);
+      }
       const result = await callback(client);
       await client.query("COMMIT");
       return result;

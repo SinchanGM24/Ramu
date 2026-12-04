@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
+import { useSchoolTimeZone } from "@/features/settings/school-time-zone";
 
 type PortfolioItem = {
 	id: string;
@@ -21,6 +22,7 @@ type PortfolioItem = {
 };
 
 export function ReportPortfolioPage({ reportId }: { reportId: string }) {
+	const timeZone = useSchoolTimeZone();
 	const queryClient = useQueryClient();
 	const [file, setFile] = useState<File>();
 	const [caption, setCaption] = useState("");
@@ -170,9 +172,10 @@ export function ReportPortfolioPage({ reportId }: { reportId: string }) {
 								<p className="truncate font-semibold text-[#17251b]">{item.original_filename}</p>
 								<p className="mt-1 text-xs text-[#637065]">
 									{Math.ceil(item.byte_size / 1024)} KB ·{" "}
-									{new Intl.DateTimeFormat("id-ID", { dateStyle: "medium" }).format(
-										new Date(item.created_at),
-									)}
+									{new Intl.DateTimeFormat("id-ID", {
+										dateStyle: "medium",
+										timeZone,
+									}).format(new Date(item.created_at))}
 								</p>
 							</div>
 						</div>

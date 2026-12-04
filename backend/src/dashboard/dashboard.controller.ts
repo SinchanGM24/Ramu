@@ -95,10 +95,11 @@ export class DashboardController {
   }
 
   @Get("activity")
-  async activity(@Req() request: FastifyRequest, @Query("page") page = "1", @Query("month") month?: string, @Query("year") year?: string) {
+  async activity(@Req() request: FastifyRequest, @Query("page") page = "1", @Query("month") month?: string, @Query("year") year?: string, @Query("search") search?: string) {
     const actor = this.auth.require(request, ["SCHOOL_ADMIN"]);
     const safePage = z.coerce.number().int().min(1).max(100000).parse(page);
     const period = periodFilterSchema.parse({ month, year });
+    const term = z.string().trim().max(100).optional().parse(search);
     const limit = 10;
     return this.db.transaction(async (client) => {
       const source = `FROM (
@@ -117,12 +118,34 @@ export class DashboardController {
         LEFT JOIN users actor ON actor.id=operation.actor_user_id
         WHERE event.school_id=$1
       ) activity WHERE ($3::int IS NULL OR (
-          created_at >= make_timestamptz($3,COALESCE($2,1),1,0,0,0,'Asia/Jakarta')
-          AND created_at < (make_date($3,COALESCE($2,1),1) + CASE WHEN $2::int IS NULL THEN interval '1 year' ELSE interval '1 month' END) AT TIME ZONE 'Asia/Jakarta'
-        )) AND ($2::int IS NULL OR $3::int IS NOT NULL OR EXTRACT(MONTH FROM created_at AT TIME ZONE 'Asia/Jakarta')=$2)`;
+          created_at >= make_timestamptz($3,COALESCE($2,1),1,0,0,0,current_setting('TimeZone'))
+          AND created_at < (make_date($3,COALESCE($2,1),1) + CASE WHEN $2::int IS NULL THEN interval '1 year' ELSE interval '1 month' END) AT TIME ZONE current_setting('TimeZone')
+        )) AND ($2::int IS NULL OR $3::int IS NOT NULL OR EXTRACT(MONTH FROM created_at AT TIME ZONE current_setting('TimeZone'))=$2)
+        AND ($4::text IS NULL OR strpos(lower(concat_ws(' ', actor_name, student_name, reason, action,
+          CASE action
+            WHEN 'student.created' THEN 'Murid ditambahkan'
+            WHEN 'teacher_class_assignment.created' THEN 'Guru ditugaskan ke kelas kelompok'
+            WHEN 'teacher_class_assignment.ended' THEN 'Penugasan guru diakhiri'
+            WHEN 'report.published' THEN 'Raport diterbitkan'
+            WHEN 'report_book.token_changed' THEN 'Token buku raport dibuat atau diperbarui'
+            WHEN 'GRADUATED' THEN 'Murid dinyatakan lulus'
+            WHEN 'GRADUATION_REVERSED' THEN 'Kelulusan dibatalkan'
+            WHEN 'TRANSFERRED' THEN 'Murid dipindahkan'
+            WHEN 'TRANSFER' THEN 'Murid dipindahkan'
+            ELSE 'Perubahan administrasi murid' END,
+          to_char(created_at AT TIME ZONE current_setting('TimeZone'), 'YYYY-MM-DD DD/MM/YYYY DD-MM-YYYY'),
+          extract(day FROM created_at AT TIME ZONE current_setting('TimeZone'))::int || ' ' ||
+            (ARRAY['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'])[extract(month FROM created_at AT TIME ZONE current_setting('TimeZone'))::int] || ' ' ||
+            extract(year FROM created_at AT TIME ZONE current_setting('TimeZone'))::int,
+          extract(day FROM created_at AT TIME ZONE current_setting('TimeZone'))::int || ' ' ||
+            (ARRAY['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'])[extract(month FROM created_at AT TIME ZONE current_setting('TimeZone'))::int] || ' ' ||
+            extract(year FROM created_at AT TIME ZONE current_setting('TimeZone'))::int,
+          to_char(created_at AT TIME ZONE current_setting('TimeZone'), 'HH24.MI')
+        )), lower($4)) > 0)`;
+      const values = [actor.schoolId, period.month ?? null, period.year ?? null, term || null];
       const [items,total] = await Promise.all([
-        client.query(`SELECT id,action,created_at,actor_name,student_name,reason ${source} ORDER BY created_at DESC,id DESC LIMIT $4 OFFSET $5`, [actor.schoolId,period.month ?? null,period.year ?? null,limit,(safePage-1)*limit]),
-        client.query<{ count: number }>(`SELECT count(*)::int AS count ${source}`, [actor.schoolId,period.month ?? null,period.year ?? null]),
+        client.query(`SELECT id,action,created_at,actor_name,student_name,reason ${source} ORDER BY created_at DESC,id DESC LIMIT $5 OFFSET $6`, [...values,limit,(safePage-1)*limit]),
+        client.query<{ count: number }>(`SELECT count(*)::int AS count ${source}`, values),
       ]);
       return { items: items.rows, total: total.rows[0]?.count ?? 0, page: safePage, limit };
     }, actor.schoolId);

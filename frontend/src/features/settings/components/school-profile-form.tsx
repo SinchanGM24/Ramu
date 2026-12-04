@@ -1,6 +1,7 @@
 import { Building2, ImageUp } from "lucide-react";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
+import { useEffect, useState } from "react";
 
 type SchoolProfileFormProps = {
 	address: string;
@@ -9,12 +10,14 @@ type SchoolProfileFormProps = {
 	logoUrl: string;
 	name: string;
 	phone: string;
+	timeZone: string;
 	saving: boolean;
 	uploadingLogo: boolean;
 	onAddressChange: (value: string) => void;
 	onLogoUpload: (file?: File) => void;
 	onNameChange: (value: string) => void;
 	onPhoneChange: (value: string) => void;
+	onTimeZoneChange: (value: string) => void;
 	onSubmit: () => void;
 };
 
@@ -25,14 +28,39 @@ export function SchoolProfileForm({
 	logoUrl,
 	name,
 	phone,
+	timeZone,
 	saving,
 	uploadingLogo,
 	onAddressChange,
 	onLogoUpload,
 	onNameChange,
 	onPhoneChange,
+	onTimeZoneChange,
 	onSubmit,
 }: SchoolProfileFormProps) {
+	const [deviceZone, setDeviceZone] = useState("");
+	const [supported, setSupported] = useState<string[]>([]);
+	useEffect(() => {
+		setDeviceZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
+		setSupported(
+			(
+				Intl as typeof Intl & { supportedValuesOf?: (key: "timeZone") => string[] }
+			).supportedValuesOf?.("timeZone") ?? [],
+		);
+	}, []);
+	const timeZones = [
+		...new Set(
+			[
+				"Asia/Makassar",
+				"Asia/Jakarta",
+				"Asia/Jayapura",
+				"UTC",
+				timeZone,
+				deviceZone,
+				...supported,
+			].filter(Boolean),
+		),
+	].sort();
 	return (
 		<form
 			onSubmit={(event) => {
@@ -64,6 +92,33 @@ export function SchoolProfileForm({
 						className="mt-1.5 w-full rounded-xl border border-[#dfe3d9] bg-[#fffefa] px-3 py-3 font-normal text-[#17251b] outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
 						placeholder="Contoh: 021-12345678"
 					/>
+				</label>
+				<label className="block text-sm font-semibold text-[#35443a] md:col-span-2">
+					Zona waktu sekolah
+					<select
+						value={timeZone}
+						disabled={!editable || saving}
+						onChange={(event) => onTimeZoneChange(event.target.value)}
+						className="mt-1.5 w-full rounded-xl border border-[#dfe3d9] bg-[#fffefa] px-3 py-3 font-normal text-[#17251b]"
+					>
+						{timeZones.map((zone) => (
+							<option key={zone} value={zone}>
+								{zone}
+							</option>
+						))}
+					</select>
+					<span className="mt-1 block text-xs font-normal text-[#68746a]">
+						Zona ini digunakan untuk waktu dan batas tanggal seluruh sekolah.
+					</span>
+					{editable && deviceZone ? (
+						<button
+							type="button"
+							className="mt-2 text-sm text-brand-700 underline"
+							onClick={() => onTimeZoneChange(deviceZone)}
+						>
+							Gunakan zona waktu perangkat ({deviceZone})
+						</button>
+					) : null}
 				</label>
 				<label className="block text-sm font-semibold text-[#35443a] md:col-span-2">
 					Alamat sekolah

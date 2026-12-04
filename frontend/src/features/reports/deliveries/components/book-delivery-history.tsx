@@ -6,9 +6,11 @@ import { PaginationControls } from "@/components/shared/pagination-controls";
 import { PeriodFilters } from "@/components/shared/period-filters";
 import { Card } from "@/components/ui/card";
 import { api } from "@/lib/api";
+import { useSchoolTimeZone } from "@/features/settings/school-time-zone";
 import type { DeliveryList } from "../types";
 
 export function BookDeliveryHistory({ reportId }: { reportId: string }) {
+	const timeZone = useSchoolTimeZone();
 	const [page, setPage] = useState(1);
 	const [month, setMonth] = useState("");
 	const [year, setYear] = useState("");
@@ -27,14 +29,12 @@ export function BookDeliveryHistory({ reportId }: { reportId: string }) {
 			? "Riwayat belum dapat dimuat."
 			: "Belum ada riwayat pengiriman untuk periode ini.";
 	const date = (value: string) =>
-		new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeZone: "Asia/Jakarta" }).format(
-			new Date(value),
-		);
+		new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeZone }).format(new Date(value));
 	return (
 		<Card>
 			<h2 className="font-bold">Riwayat pengiriman</h2>
 			<p className="mt-1 text-sm text-[#637065]">
-				Catatan pembagian raport kepada wali. Filter berdasarkan tanggal catatan dalam WIB.
+				Catatan pembagian raport kepada wali. Zona waktu: {timeZone}.
 			</p>
 			<PeriodFilters
 				month={month}

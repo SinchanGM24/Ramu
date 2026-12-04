@@ -12,7 +12,7 @@ export function StudentIdentityCard({ student }: { student: StudentProfile }) {
 		[
 			student.birth_place,
 			student.birth_date
-				? new Intl.DateTimeFormat("id-ID", { dateStyle: "long" }).format(
+				? new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeZone: "UTC" }).format(
 						new Date(student.birth_date),
 					)
 				: null,

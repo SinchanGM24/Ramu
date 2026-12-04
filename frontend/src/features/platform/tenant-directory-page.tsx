@@ -54,6 +54,7 @@ export function TenantDirectoryPage() {
 					phone: form.get("phone"),
 					adminName: form.get("adminName"),
 					adminEmail: form.get("adminEmail"),
+					timeZone: form.get("timeZone"),
 				}),
 			});
 			setTemporaryPassword(result.temporaryPassword);

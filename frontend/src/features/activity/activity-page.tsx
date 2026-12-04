@@ -8,12 +8,15 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ClassProgressList } from "./components/class-progress-list";
 import { ActivityList } from "./components/activity-list";
-import { PeriodFilters } from "@/components/shared/period-filters";
+import { ActivityFilters } from "./components/activity-filters";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import type { ActivityResult, ReportProgress } from "./types";
 export function ActivityPage() {
 	const [page, setPage] = useState(1);
 	const [month, setMonth] = useState("");
 	const [year, setYear] = useState("");
+	const [search, setSearch] = useState("");
+	const debouncedSearch = useDebouncedValue(search.trim());
 	const session = useQuery(authSessionQueryOptions);
 	const isAdmin = session.data?.role === "SCHOOL_ADMIN";
 	const canViewProgress = isAdmin || session.data?.role === "PRINCIPAL";
@@ -23,12 +26,14 @@ export function ActivityPage() {
 		enabled: canViewProgress,
 	});
 	const query = useQuery({
-		queryKey: ["dashboard", "activity", page, month, year],
-		queryFn: ({ signal }) =>
-			api<ActivityResult>(
-				`/dashboard/activity?page=${page}${month ? `&month=${month}` : ""}${year ? `&year=${year}` : ""}`,
-				{ signal },
-			),
+		queryKey: ["dashboard", "activity", page, month, year, debouncedSearch],
+		queryFn: ({ signal }) => {
+			const params = new URLSearchParams({ page: String(page) });
+			if (month) params.set("month", month);
+			if (year) params.set("year", year);
+			if (debouncedSearch) params.set("search", debouncedSearch);
+			return api<ActivityResult>(`/dashboard/activity?${params}`, { signal });
+		},
 		enabled: isAdmin,
 	});
 	return (
@@ -67,9 +72,10 @@ export function ActivityPage() {
 			) : null}
 			{isAdmin ? (
 				<>
-					<PeriodFilters
+					<ActivityFilters
 						month={month}
 						year={year}
+						search={search}
 						onMonthChange={(value) => {
 							setMonth(value);
 							setPage(1);
@@ -78,11 +84,16 @@ export function ActivityPage() {
 							setYear(value);
 							setPage(1);
 						}}
+						onSearchChange={(value) => {
+							setSearch(value);
+							setPage(1);
+						}}
 					/>
 					<ActivityList
 						data={query.data}
 						loading={query.isLoading}
 						error={query.isError}
+						filtered={Boolean(month || year || debouncedSearch)}
 						page={page}
 						onPageChange={setPage}
 						onRetry={() => void query.refetch()}

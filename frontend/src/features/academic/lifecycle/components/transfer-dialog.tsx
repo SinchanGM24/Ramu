@@ -5,10 +5,11 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { localDate } from "@/lib/local-date";
+import { useSchoolTimeZone } from "@/features/settings/school-time-zone";
 import { LifecycleActionPanel } from "./lifecycle-action-panel";
 import type { LifecycleClassGroup, LifecycleProposal, LifecycleStudent } from "../types";
 
-const today = () => new Date().toISOString().slice(0, 10);
 export function TransferDialog({
 	students,
 	onClose,
@@ -30,7 +31,10 @@ export function TransferDialog({
 	const [destinations, setDestinations] = useState<Record<string, string>>(
 		Object.fromEntries(previousItems.map((item) => [item.studentId, item.targetClassGroupId])),
 	);
-	const [effectiveOn, setEffectiveOn] = useState(previousItems[0]?.effectiveOn ?? today());
+	const timeZone = useSchoolTimeZone();
+	const [effectiveOn, setEffectiveOn] = useState(
+		previousItems[0]?.effectiveOn ?? localDate(new Date(), timeZone),
+	);
 	const [reason, setReason] = useState(initialProposal?.reason ?? "");
 	const [saving, setSaving] = useState(false);
 	const classGroups = useQuery({
