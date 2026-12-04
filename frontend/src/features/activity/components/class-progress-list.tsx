@@ -1,8 +1,8 @@
 import { useAcademicTerminology } from "@/features/academic/terminology";
 import { Card } from "@/components/ui/card";
-import type { Analytics } from "../types";
+import type { ClassProgress } from "../types";
 
-export function ClassProgressList({ classes }: { classes: Analytics["classes"] }) {
+export function ClassProgressList({ classes }: { classes: ClassProgress[] }) {
 	const { term } = useAcademicTerminology();
 	return (
 		<Card>
