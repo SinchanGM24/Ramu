@@ -2,6 +2,26 @@ import { describe, expect, it } from "vitest";
 import { renderReportDocument } from "../src/reports/report-document";
 
 describe("shared report document", () => {
+  it("hides empty teacher information and signature placeholders", () => {
+    for (const teachers of [undefined, [], [{ name: "  " }], [{ phone: "08123456789" }]]) {
+      const html = renderReportDocument({ teachers });
+      expect(html).not.toContain("Guru yang Bertanggung Jawab");
+      expect(html).not.toContain("Tanda tangan");
+      expect(html).not.toContain("Kepala PAUD");
+    }
+    const html = renderReportDocument({ teachers: [{ name: "  Ibu Sari  " }, { name: " " }] });
+    expect(html).toContain("Guru yang Bertanggung Jawab");
+    expect(html).toContain("Ibu Sari");
+    expect(html).not.toContain("Tanda tangan");
+  });
+  it("shows portfolio only when the report contains included items", () => {
+    expect(renderReportDocument({ portfolio: [] })).not.toContain("Portofolio Perkembangan");
+    expect(renderReportDocument({})).not.toContain("Portofolio Perkembangan");
+    const html = renderReportDocument({ portfolio: [{ original_filename: "karya.jpg", caption: "Karya murid" }] });
+    expect(html).toContain("Portofolio Perkembangan");
+    expect(html).toContain("karya.jpg");
+    expect(html).toContain("Karya murid");
+  });
   it("renders the same ordered assessment, narrative and semester data for view and PDF", () => {
     const html = renderReportDocument({
       student: { name: "Murid Uji" },
