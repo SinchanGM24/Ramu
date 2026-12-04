@@ -1,5 +1,4 @@
 import {
-	BarChart3,
 	BookOpen,
 	ClipboardList,
 	History,
@@ -44,12 +43,6 @@ export const academicNavigation = [
 		href: "/app/activity",
 		label: "Riwayat aktivitas",
 		icon: History,
-		roles: ["SCHOOL_ADMIN"] as AppRole[],
-	},
-	{
-		href: "/app/analytics",
-		label: "Analitik",
-		icon: BarChart3,
 		roles: ["SCHOOL_ADMIN", "PRINCIPAL"] as AppRole[],
 	},
 	{

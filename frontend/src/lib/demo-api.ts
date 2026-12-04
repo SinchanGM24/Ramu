@@ -804,6 +804,25 @@ export function demoResponse(path: string, options: RequestInit): unknown {
 		return periodPage(request, deliveries, (item) => item.created_at);
 	if (pathname === "/dashboard/activity")
 		return periodPage(request, [] as { created_at: string }[], (item) => item.created_at);
+	if (pathname === "/dashboard/analytics") {
+		return {
+			semester: { name: "Semester I", year: "2026" },
+			classes: classGroups.map((group) => {
+				const students = activeStudents.filter((student) => student.class_name === group.name);
+				const draft = students.some((student) => student.id === studentId) ? 1 : 0;
+				return {
+					id: group.id,
+					name: group.name,
+					students: students.length,
+					not_created: students.length - draft,
+					draft,
+					review: 0,
+					approved: 0,
+					published: 0,
+				};
+			}),
+		};
+	}
 	if (pathname === "/reports/review-queue") {
 		return [
 			{
