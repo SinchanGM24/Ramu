@@ -15,8 +15,14 @@ dist/
 coverage/
 VERCEL_REFACTOR_PLAN.local.md
 .env
-.env.local
+.env.*
 !.env.example
+!.env.*.example
+*.log
+*.pem
+*.key
+*.p12
+*.pfx
 postgres-data/
 minio-data/
 .neon
@@ -27,6 +33,9 @@ REPORT_SPEC.md
 docs/
 .codex/
 .taste-skill/
+VERCEL_QUEUE_SECURITY_EVALUATION.md
+PRODUCTION_READINESS.md
+plan.md
 
 # Artefak audio dari iterasi video sebelumnya; bukan aset produksi saat ini.
 video/public/audio/music-calm-corporate.wav
