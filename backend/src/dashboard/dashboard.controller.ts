@@ -96,7 +96,7 @@ export class DashboardController {
 
   @Get("activity")
   async activity(@Req() request: FastifyRequest, @Query("page") page = "1", @Query("month") month?: string, @Query("year") year?: string, @Query("search") search?: string) {
-    const actor = this.auth.require(request, ["SCHOOL_ADMIN"]);
+    const actor = this.auth.require(request, ["SCHOOL_ADMIN", "PRINCIPAL"]);
     const safePage = z.coerce.number().int().min(1).max(100000).parse(page);
     const period = periodFilterSchema.parse({ month, year });
     const term = z.string().trim().max(100).optional().parse(search);

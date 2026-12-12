@@ -59,6 +59,8 @@ describe.skipIf(process.env.DATABASE_TENANT_INTEGRATION_TEST !== "1")("history p
       expect((await dashboard.activity(request("SCHOOL_ADMIN"), "1", undefined, undefined, "ditambahkan")).total).toBe(13);
       expect((await dashboard.activity(request("SCHOOL_ADMIN"), "1", undefined, undefined, "khusus")).total).toBe(1);
       expect((await dashboard.activity(request("SCHOOL_ADMIN"), "1", undefined, undefined, "Lain")).total).toBe(0);
+      expect((await dashboard.activity(request("PRINCIPAL"), "1", undefined, undefined, "Lain")).total).toBe(0);
+      expect((await dashboard.activity(request("PRINCIPAL"), "1", "6", "2026")).total).toBe(12);
       await expect(dashboard.activity(request("TEACHER"), "1", "6", "2026")).rejects.toThrow();
       await expect(dashboard.activity(request("SCHOOL_ADMIN"), "1", "13", "2026")).rejects.toThrow();
       const deliveries = new ReportDeliveriesController(auth, db as never, {} as never);
@@ -69,7 +71,9 @@ describe.skipIf(process.env.DATABASE_TENANT_INTEGRATION_TEST !== "1")("history p
       expect((await deliveries.list(request("SCHOOL_ADMIN"), report, "1", undefined, "2026")).total).toBe(12);
       await expect(deliveries.list(request("TEACHER"), report, "1", "6", "2026")).rejects.toThrow();
       const otherRequest = { auth: { userId: user, schoolId: other, role: "SCHOOL_ADMIN", email: "test@example.test", sessionId: "test" } } as never;
+      const otherPrincipal = { auth: { userId: user, schoolId: other, role: "PRINCIPAL", email: "test@example.test", sessionId: "test" } } as never;
       expect((await dashboard.activity(otherRequest, "1", undefined, undefined, "Uji")).total).toBe(1);
+      expect((await dashboard.activity(otherPrincipal, "1", undefined, undefined, "Uji")).total).toBe(1);
       expect((await deliveries.list(otherRequest, report, "1", "6", "2026")).total).toBe(0);
       const lifecycle = new LifecycleController(auth, db as never, {} as never);
       expect((await lifecycle.history(request("SCHOOL_ADMIN"), "1", "10", "", "GRADUATED", "6", "2026")).total).toBe(1);

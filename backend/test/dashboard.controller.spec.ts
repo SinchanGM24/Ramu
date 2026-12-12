@@ -60,11 +60,14 @@ describe("DashboardController", () => {
     await expect(controllerFor(queries).analytics(request("TEACHER"))).rejects.toBeInstanceOf(UnauthorizedException);
     expect(queries).toHaveLength(0);
   });
-  it("restricts school activity history to the administrator", async () => {
+  it("allows administrators and principals to read activity but rejects teachers", async () => {
     const queries: Array<{ sql: string; values?: unknown[] }> = [];
     await expect(controllerFor(queries).activity(request("TEACHER"))).rejects.toBeInstanceOf(UnauthorizedException);
-    await expect(controllerFor(queries).activity(request("PRINCIPAL"))).rejects.toBeInstanceOf(UnauthorizedException);
     expect(queries).toHaveLength(0);
+    await controllerFor(queries).activity(request("PRINCIPAL"));
+    expect(queries).toHaveLength(2);
+    expect(queries[0].values?.[0]).toBe("school-1");
+    expect(queries[1].values?.[0]).toBe("school-1");
   });
   it("applies search in tenant-scoped queries and validates input", async () => {
     const queries: Array<{ sql: string; values?: unknown[] }> = [];
@@ -77,7 +80,9 @@ describe("DashboardController", () => {
     expect(queries[0].values).toEqual(["school-1", null, null, "Sari", 10, 10]);
     expect(queries[1].values).toEqual(["school-1", null, null, "Sari"]);
     await expect(controller.activity(request("SCHOOL_ADMIN"), "1", undefined, undefined, "a".repeat(101))).rejects.toThrow();
-    await expect(controller.activity(request("PRINCIPAL"), "1", undefined, undefined, "Sari")).rejects.toThrow();
+    await controller.activity(request("PRINCIPAL"), "1", undefined, undefined, "Sari");
+    expect(queries[2].values).toEqual(["school-1", null, null, "Sari", 10, 0]);
+    expect(queries[3].values).toEqual(["school-1", null, null, "Sari"]);
   });
   it("restricts onboarding to the school admin and scopes its query to their school", async () => {
     const queries: Array<{ sql: string; values?: unknown[] }> = [];

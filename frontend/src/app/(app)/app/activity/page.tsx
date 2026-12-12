@@ -1,4 +1,4 @@
-import { ActivityPage } from "@/features/activity/activity-page";
+import { redirect } from "next/navigation";
 export default function Page() {
-	return <ActivityPage />;
+	redirect("/app/dashboard#riwayat-aktivitas");
 }

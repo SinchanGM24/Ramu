@@ -5,10 +5,14 @@ import { DashboardStatGrid } from "./components/dashboard-stat-grid";
 import { SemesterPreparationCard } from "./components/semester-preparation-card";
 import { WorkspaceStatusCard } from "./components/workspace-status-card";
 import { OnboardingChecklist } from "./components/onboarding-checklist";
+import { useQuery } from "@tanstack/react-query";
+import { authSessionQueryOptions } from "@/features/auth/session";
+import { DashboardActivitySection } from "@/features/activity/components/dashboard-activity-section";
 import { useDashboardSummary } from "./hooks/use-dashboard-summary";
 
 export function DashboardPage() {
 	const summary = useDashboardSummary();
+	const session = useQuery(authSessionQueryOptions);
 	const data = summary.data;
 
 	return (
@@ -31,6 +35,9 @@ export function DashboardPage() {
 				) : null}
 				<WorkspaceStatusCard role={data?.role} academicYearName={data?.academicYearName} />
 			</div>
+			{session.data?.role === "SCHOOL_ADMIN" || session.data?.role === "PRINCIPAL" ? (
+				<DashboardActivitySection />
+			) : null}
 		</>
 	);
 }

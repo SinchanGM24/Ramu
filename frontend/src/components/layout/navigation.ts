@@ -1,7 +1,6 @@
 import {
 	BookOpen,
 	ClipboardList,
-	History,
 	LayoutDashboard,
 	School,
 	UserCircle,
@@ -39,12 +38,6 @@ export const mobileNavigation = [
 	},
 ];
 export const academicNavigation = [
-	{
-		href: "/app/activity",
-		label: "Riwayat aktivitas",
-		icon: History,
-		roles: ["SCHOOL_ADMIN", "PRINCIPAL"] as AppRole[],
-	},
 	{
 		href: "/app/academic/students",
 		label: "Siswa",
