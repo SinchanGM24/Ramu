@@ -5,12 +5,14 @@ import { Card } from "@/components/ui/card";
 import type { ClassPeriod } from "../types";
 
 export function ClassTable({
+	canManage,
 	periods,
 	activeYearName,
 	hasActiveYear,
 	onAdd,
 	onManage,
 }: {
+	canManage: boolean;
 	periods?: ClassPeriod[];
 	activeYearName?: string;
 	hasActiveYear: boolean;
@@ -27,15 +29,19 @@ export function ClassTable({
 					</h2>
 					<p className="mt-1 text-sm leading-6 text-[#637065]">
 						{term(
-							"\n\t\t\t\t\t\tKelola kelas, guru yang ditugaskan, dan ringkasan penempatan murid untuk",
+							canManage
+								? "Kelola kelas, guru yang ditugaskan, dan ringkasan penempatan murid untuk"
+								: "Lihat kelas, guru yang ditugaskan, dan ringkasan penempatan murid untuk",
 						)}{" "}
 						{activeYearName || "tahun ajaran aktif"}.
 					</p>
 				</div>
-				<Button disabled={!hasActiveYear} onClick={onAdd}>
-					<Plus size={16} />
-					{term("\n\t\t\t\t\tTambah kelas\n\t\t\t\t")}
-				</Button>
+				{canManage ? (
+					<Button disabled={!hasActiveYear} onClick={onAdd}>
+						<Plus size={16} />
+						{term("\n\t\t\t\t\tTambah kelas\n\t\t\t\t")}
+					</Button>
+				) : null}
 			</div>
 			{hasActiveYear ? (
 				<>
@@ -46,7 +52,7 @@ export function ClassTable({
 								<col className="w-[34%]" />
 								<col className="w-[12%]" />
 								<col className="w-[15%]" />
-								<col className="w-[8rem]" />
+								{canManage ? <col className="w-[8rem]" /> : null}
 							</colgroup>
 							<thead className="bg-[#f4f4ed] text-xs font-bold uppercase tracking-[0.12em] text-[#637065]">
 								<tr>
@@ -54,7 +60,7 @@ export function ClassTable({
 									<th className="px-4 py-3">Guru ditugaskan</th>
 									<th className="px-4 py-3 text-center">Murid</th>
 									<th className="px-4 py-3">Status</th>
-									<th className="px-4 py-3 text-right">Aksi</th>
+									{canManage ? <th className="px-4 py-3 text-right">Aksi</th> : null}
 								</tr>
 							</thead>
 							<tbody>
@@ -92,15 +98,17 @@ export function ClassTable({
 												{period.is_active ? "Aktif" : "Nonaktif"}
 											</span>
 										</td>
-										<td className="px-4 py-4 text-right">
-											<Button
-												variant="ghost"
-												className="min-h-9 px-3"
-												onClick={() => onManage(period)}
-											>
-												Kelola
-											</Button>
-										</td>
+										{canManage ? (
+											<td className="px-4 py-4 text-right">
+												<Button
+													variant="ghost"
+													className="min-h-9 px-3"
+													onClick={() => onManage(period)}
+												>
+													Kelola
+												</Button>
+											</td>
+										) : null}
 									</tr>
 								))}
 							</tbody>
@@ -137,13 +145,15 @@ export function ClassTable({
 									</div>
 									<div className="mt-3 flex items-center justify-between border-t border-[#edf0e8] pt-3">
 										<p className="text-xs text-[#637065]">{period.student_count || 0} murid</p>
-										<Button
-											variant="ghost"
-											className="min-h-9 px-3"
-											onClick={() => onManage(period)}
-										>
-											Kelola
-										</Button>
+										{canManage ? (
+											<Button
+												variant="ghost"
+												className="min-h-9 px-3"
+												onClick={() => onManage(period)}
+											>
+												Kelola
+											</Button>
+										) : null}
 									</div>
 								</article>
 							))}

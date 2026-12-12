@@ -5,11 +5,13 @@ import { Card } from "@/components/ui/card";
 import type { AcademicYear } from "../types";
 
 export function ActiveYearCard({
+	canManage,
 	activeYear,
 	activeSemesterName,
 	onCreate,
 	onChange,
 }: {
+	canManage: boolean;
 	activeYear?: AcademicYear;
 	activeSemesterName?: string;
 	onCreate: () => void;
@@ -20,16 +22,20 @@ export function ActiveYearCard({
 		return (
 			<Card className="border-dashed border-brand-200 bg-brand-50/40 text-center">
 				<School className="mx-auto text-brand-600" />
-				<h2 className="mt-3 font-bold text-brand-950">Mulai dengan tahun ajaran pertama</h2>
+				<h2 className="mt-3 font-bold text-brand-950">
+					{canManage ? "Mulai dengan tahun ajaran pertama" : "Tahun ajaran belum tersedia"}
+				</h2>
 				<p className="mt-1 text-sm text-[#637065]">
 					{term(
 						"\n\t\t\t\t\tKelas dan penempatan murid dibuat dalam konteks tahun ajaran.\n\t\t\t\t",
 					)}
 				</p>
-				<Button className="mt-4" onClick={onCreate}>
-					<Plus size={16} />
-					Buat tahun ajaran pertama
-				</Button>
+				{canManage ? (
+					<Button className="mt-4" onClick={onCreate}>
+						<Plus size={16} />
+						Buat tahun ajaran pertama
+					</Button>
+				) : null}
 			</Card>
 		);
 	return (
@@ -51,9 +57,11 @@ export function ActiveYearCard({
 						</p>
 					</div>
 				</div>
-				<Button variant="secondary" onClick={onChange}>
-					Ganti konteks akademik
-				</Button>
+				{canManage ? (
+					<Button variant="secondary" onClick={onChange}>
+						Ganti konteks akademik
+					</Button>
+				) : null}
 			</div>
 		</Card>
 	);

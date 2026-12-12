@@ -7,9 +7,9 @@ import { api } from "@/lib/api";
 import { GuardianDialog } from "./guardian-dialog";
 import type { Guardian } from "../types";
 
-type GuardiansSectionProps = { guardians: Guardian[]; studentId: string };
+type GuardiansSectionProps = { guardians: Guardian[]; studentId: string; canEdit: boolean };
 
-export function GuardiansSection({ guardians, studentId }: GuardiansSectionProps) {
+export function GuardiansSection({ guardians, studentId, canEdit }: GuardiansSectionProps) {
 	const queryClient = useQueryClient();
 	const [editing, setEditing] = useState<Guardian | null>(null);
 	const [adding, setAdding] = useState(false);
@@ -41,19 +41,23 @@ export function GuardiansSection({ guardians, studentId }: GuardiansSectionProps
 				<div>
 					<h2 className="text-lg font-bold tracking-[-0.02em] text-brand-950">Orang tua/wali</h2>
 					<p className="mt-1 text-sm leading-6 text-[#637065]">
-						Pilih satu kontak utama yang menerima raport saat diterbitkan.
+						{canEdit
+							? "Pilih satu kontak utama yang menerima raport saat diterbitkan."
+							: "Lihat kontak orang tua atau wali murid."}
 					</p>
 				</div>
-				<Button
-					variant="secondary"
-					onClick={() => {
-						setAdding(true);
-						setEditing(null);
-					}}
-				>
-					<Plus className="mr-1 size-4" />
-					Tambah kontak
-				</Button>
+				{canEdit ? (
+					<Button
+						variant="secondary"
+						onClick={() => {
+							setAdding(true);
+							setEditing(null);
+						}}
+					>
+						<Plus className="mr-1 size-4" />
+						Tambah kontak
+					</Button>
+				) : null}
 			</div>
 			{notice ? (
 				<p className="mt-4 rounded-xl bg-brand-50 p-3 text-sm text-brand-800">{notice}</p>
@@ -61,14 +65,9 @@ export function GuardiansSection({ guardians, studentId }: GuardiansSectionProps
 			<div className="mt-4 space-y-3">
 				{guardians.length ? (
 					guardians.map((guardian) => (
-						<button
-							type="button"
+						<div
 							key={guardian.id}
-							onClick={() => {
-								setEditing(guardian);
-								setAdding(false);
-							}}
-							className="flex w-full items-center justify-between rounded-2xl border border-[#e2e4da] bg-[#fdfdf9] p-4 text-left transition hover:border-brand-300 hover:bg-brand-50/40"
+							className="flex w-full items-center justify-between rounded-2xl border border-[#e2e4da] bg-[#fdfdf9] p-4 text-left"
 						>
 							<span>
 								<span className="block font-semibold text-brand-950">
@@ -84,8 +83,19 @@ export function GuardiansSection({ guardians, studentId }: GuardiansSectionProps
 									{guardian.occupation ? ` · ${guardian.occupation}` : ""}
 								</span>
 							</span>
-							<span className="text-sm font-semibold text-brand-700">Ubah</span>
-						</button>
+							{canEdit ? (
+								<button
+									type="button"
+									className="text-sm font-semibold text-brand-700"
+									onClick={() => {
+										setEditing(guardian);
+										setAdding(false);
+									}}
+								>
+									Ubah
+								</button>
+							) : null}
+						</div>
 					))
 				) : (
 					<p className="rounded-xl bg-[#f7f7f1] p-4 text-sm text-[#637065]">
@@ -93,7 +103,7 @@ export function GuardiansSection({ guardians, studentId }: GuardiansSectionProps
 					</p>
 				)}
 			</div>
-			{adding || editing ? (
+			{canEdit && (adding || editing) ? (
 				<GuardianDialog
 					key={editing?.id ?? "baru"}
 					guardian={editing}

@@ -1,6 +1,7 @@
 "use client";
 
 import { PaginationControls } from "@/components/shared/pagination-controls";
+import { LoadingState } from "@/components/shared/loading-state";
 import { GraduationDialog } from "./components/graduation-dialog";
 import { LifecycleFeedback } from "./components/lifecycle-feedback";
 import { LifecycleHeader } from "./components/lifecycle-header";
@@ -15,6 +16,8 @@ import { useLifecyclePage } from "./hooks/use-lifecycle-page";
 
 export function LifecyclePage() {
 	const page = useLifecyclePage();
+	if (page.sessionLoading) return <LoadingState label="Memuat akses akun..." />;
+	if (!page.sessionReady) return <p role="alert">Akses akun belum dapat dimuat.</p>;
 	if (page.isPrincipal)
 		return (
 			<PrincipalProposalQueue

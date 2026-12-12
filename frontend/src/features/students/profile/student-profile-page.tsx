@@ -11,6 +11,7 @@ import { LoadingState } from "@/components/shared/loading-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { authSessionQueryOptions } from "@/features/auth/session";
 import { EnrollmentHistory } from "./components/enrollment-history";
 import { GuardiansSection } from "./components/guardians-section";
 import { StudentIdentityCard } from "./components/student-identity-card";
@@ -33,6 +34,8 @@ function StudentProfileContent({ id }: { id: string }) {
 		searchParams.get("reportId"),
 	);
 	const [notice, setNotice] = useState("");
+	const session = useQuery(authSessionQueryOptions);
+	const canEdit = session.data?.role === "SCHOOL_ADMIN" || session.data?.role === "TEACHER";
 	const student = useQuery({
 		queryKey: ["student", id],
 		queryFn: () => api<StudentProfile | null>(`/students/${id}`),
@@ -73,6 +76,7 @@ function StudentProfileContent({ id }: { id: string }) {
 			<StudentIdentityCard student={value} />
 			<div className="space-y-6">
 				<StudentProfileForm
+					canEdit={canEdit}
 					student={value}
 					pending={update.isPending}
 					onSubmit={(body) => update.mutate(body)}
@@ -82,7 +86,7 @@ function StudentProfileContent({ id }: { id: string }) {
 					publishedReports={value.publishedReports ?? []}
 					studentId={id}
 				/>
-				<GuardiansSection studentId={id} guardians={value.guardians} />
+				<GuardiansSection studentId={id} guardians={value.guardians} canEdit={canEdit} />
 			</div>
 		</>
 	);

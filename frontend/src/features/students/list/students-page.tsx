@@ -25,8 +25,11 @@ export function StudentsPage() {
 	const [requestToResubmit, setRequestToResubmit] = useState<AdmissionRequest | null>(null);
 	const session = useQuery(authSessionQueryOptions);
 	const isTeacher = session.data?.role === "TEACHER";
+	const canManage = isTeacher || session.data?.role === "SCHOOL_ADMIN";
 	const directory = useStudentDirectory();
-	const { requests, decide, resubmit } = useStudentAdmissionRequests(tab === "requests");
+	const { requests, decide, resubmit } = useStudentAdmissionRequests(
+		canManage && tab === "requests",
+	);
 
 	async function createStudent(body: {
 		classGroupId: string;
@@ -67,23 +70,27 @@ export function StudentsPage() {
 						? term(
 								"Lihat dan lengkapi data murid pada kelas penugasan Anda. Murid baru menunggu persetujuan Admin Sekolah.",
 							)
-						: term("Kelola data murid, penempatan kelas, dan tinjau pengajuan murid dari guru.")
+						: canManage
+							? term("Kelola data murid, penempatan kelas, dan tinjau pengajuan murid dari guru.")
+							: term("Lihat data murid dan kelompoknya.")
 				}
 				action={
-					<Button
-						onClick={() => {
-							setFormError("");
-							setRequestToResubmit(null);
-							setModalOpen(true);
-						}}
-					>
-						<Plus className="mr-1.5 size-4" />
-						Tambah murid
-					</Button>
+					canManage ? (
+						<Button
+							onClick={() => {
+								setFormError("");
+								setRequestToResubmit(null);
+								setModalOpen(true);
+							}}
+						>
+							<Plus className="mr-1.5 size-4" />
+							Tambah murid
+						</Button>
+					) : undefined
 				}
 			/>
-			<StudentTabs tab={tab} isTeacher={isTeacher} onChange={setTab} />
-			{tab === "students" ? (
+			{canManage ? <StudentTabs tab={tab} isTeacher={isTeacher} onChange={setTab} /> : null}
+			{tab === "students" || !canManage ? (
 				<StudentDirectoryTable
 					classGroupId={directory.classGroupId}
 					classes={directory.classes.data ?? []}
@@ -93,6 +100,7 @@ export function StudentsPage() {
 					pageSize={directory.pageSize}
 					search={directory.search}
 					students={directory.students.data}
+					canEdit={canManage}
 					onClassGroupIdChange={directory.setClassGroupId}
 					onPageChange={directory.setPage}
 					onRetry={() => void directory.students.refetch()}
@@ -113,7 +121,7 @@ export function StudentsPage() {
 					}}
 				/>
 			)}
-			{modalOpen ? (
+			{canManage && modalOpen ? (
 				<StudentCreateDialog
 					classes={directory.classes.data ?? []}
 					error={formError}

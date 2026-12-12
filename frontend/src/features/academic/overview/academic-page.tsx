@@ -1,5 +1,7 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
+import { authSessionQueryOptions } from "@/features/auth/session";
 import { AcademicFeedback } from "./components/academic-feedback";
 import { AcademicHeader } from "./components/academic-header";
 import { TerminologySetting } from "./components/terminology-setting";
@@ -13,37 +15,41 @@ import { useAcademicPage } from "./hooks/use-academic-page";
 
 export function AcademicPage() {
 	const page = useAcademicPage();
+	const session = useQuery(authSessionQueryOptions);
+	const canManage = session.data?.role === "SCHOOL_ADMIN";
 	const activeYear = page.years.activeYear;
 
 	return (
 		<>
-			<AcademicHeader onAddYear={() => page.setYearFormOpen(true)} />
+			<AcademicHeader canManage={canManage} onAddYear={() => page.setYearFormOpen(true)} />
 			<TerminologySetting />
 			<AcademicFeedback error={page.error} notice={page.notice} />
 			<ActiveYearCard
+				canManage={canManage}
 				activeYear={activeYear}
 				activeSemesterName={page.semesters.data?.find((semester) => semester.is_active)?.name}
 				onCreate={() => page.setYearFormOpen(true)}
 				onChange={() => page.setYearSwitchOpen(true)}
 			/>
 			<ClassTable
+				canManage={canManage}
 				periods={page.periods.data}
 				activeYearName={activeYear?.name}
 				hasActiveYear={Boolean(activeYear)}
 				onAdd={() => page.setClassFormOpen(true)}
 				onManage={page.setManagedPeriod}
 			/>
-			{page.isYearFormOpen && (
+			{canManage && page.isYearFormOpen && (
 				<YearFormModal onClose={() => page.setYearFormOpen(false)} onSubmit={page.submitYear} />
 			)}
-			{page.isClassFormOpen && activeYear && (
+			{canManage && page.isClassFormOpen && activeYear && (
 				<ClassFormModal
 					yearName={activeYear.name}
 					onClose={() => page.setClassFormOpen(false)}
 					onSubmit={page.submitClass}
 				/>
 			)}
-			{page.isYearSwitchOpen && (
+			{canManage && page.isYearSwitchOpen && (
 				<YearSwitchModal
 					years={page.years.data || []}
 					semesters={page.semesters.data || []}
@@ -53,7 +59,7 @@ export function AcademicPage() {
 					onClose={() => page.setYearSwitchOpen(false)}
 				/>
 			)}
-			{page.managedPeriod && (
+			{canManage && page.managedPeriod && (
 				<ClassManagementDialog
 					period={page.managedPeriod}
 					onClose={() => page.setManagedPeriod(null)}

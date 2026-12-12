@@ -53,6 +53,8 @@ export function useLifecyclePage() {
 		await queryClient.invalidateQueries({ queryKey: ["lifecycle", "proposals"] });
 	}
 	return {
+		sessionLoading: session.isPending,
+		sessionReady: Boolean(session.data),
 		mode,
 		directory,
 		isActionOpen,

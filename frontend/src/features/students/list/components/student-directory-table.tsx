@@ -9,6 +9,7 @@ const inputClass =
 	"w-full rounded-xl border border-[#dfe2d6] bg-white px-3 py-2.5 text-sm outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-50";
 
 type StudentDirectoryTableProps = {
+	canEdit: boolean;
 	classGroupId: string;
 	classes: ClassGroup[];
 	loading: boolean;
@@ -24,6 +25,7 @@ type StudentDirectoryTableProps = {
 };
 
 export function StudentDirectoryTable({
+	canEdit,
 	classGroupId,
 	classes,
 	error,
@@ -132,7 +134,7 @@ export function StudentDirectoryTable({
 											href={`/app/academic/students/${student.id}`}
 											className="font-semibold text-brand-700 hover:text-brand-800"
 										>
-											Kelola
+											{canEdit ? "Kelola" : "Lihat"}
 										</Link>
 									</td>
 								</tr>
@@ -143,7 +145,9 @@ export function StudentDirectoryTable({
 									<p className="font-semibold text-slate-700">Tidak ada murid yang ditemukan</p>
 									<p className="mt-1 text-sm text-slate-500">
 										{term(
-											"\n\t\t\t\t\t\t\t\t\t\tUbah pencarian atau filter kelas, atau tambahkan murid baru.\n\t\t\t\t\t\t\t\t\t",
+											canEdit
+												? "Ubah pencarian atau filter kelas, atau tambahkan murid baru."
+												: "Ubah pencarian atau filter kelas.",
 										)}
 									</p>
 								</td>
@@ -178,7 +182,7 @@ export function StudentDirectoryTable({
 									href={`/app/academic/students/${student.id}`}
 									className="text-sm font-semibold text-brand-700"
 								>
-									Kelola
+									{canEdit ? "Kelola" : "Lihat"}
 								</Link>
 							</div>
 							<span className="mt-3 inline-flex rounded-full bg-[#f1f3ec] px-2.5 py-1 text-xs font-medium text-[#4e5c50]">
@@ -191,7 +195,9 @@ export function StudentDirectoryTable({
 						<p className="font-semibold text-slate-700">Tidak ada murid yang ditemukan</p>
 						<p className="mt-1 text-sm text-slate-500">
 							{term(
-								"\n\t\t\t\t\t\t\tUbah pencarian atau filter kelas, atau tambahkan murid baru.\n\t\t\t\t\t\t",
+								canEdit
+									? "Ubah pencarian atau filter kelas, atau tambahkan murid baru."
+									: "Ubah pencarian atau filter kelas.",
 							)}
 						</p>
 					</div>
