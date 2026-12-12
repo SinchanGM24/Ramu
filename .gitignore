@@ -45,3 +45,19 @@ video/public/audio/voice-[0-9][0-9].mp3
 # Catatan produksi dari iterasi video sebelumnya disimpan lokal saja.
 video/ASSET_CREDITS.md
 video/VOICE_OVER.md
+
+# Bahan produksi video panduan disimpan lokal; video hasil berada di frontend/public/tutorial.
+video/public/audio/lifecycle/
+video/public/audio/lifecycle-male/
+video/public/tutorial/
+video/scripts/generate-lifecycle-voice.ts
+video/src/LifecycleWorkflow.tsx
+video/src/TutorialWorkflow.tsx
+video/src/data/lifecycle-captions.generated.ts
+video/src/data/lifecycle-script.ts
+video/public/audio/report-tutorial/
+video/scripts/generate-report-voice.ts
+video/src/data/report-tutorial-script.ts
+video/src/data/report-tutorial-captions.generated.ts
+video/src/tutorial-root.local.tsx
+video/src/tutorial-index.local.ts

@@ -1,6 +1,7 @@
 import {
 	BookOpen,
 	ClipboardList,
+	LifeBuoy,
 	LayoutDashboard,
 	School,
 	UserCircle,
@@ -58,6 +59,12 @@ export const academicNavigation = [
 	},
 ];
 export const settingsNavigation = [
+	{
+		href: "/app/tutorial",
+		label: "Panduan",
+		icon: LifeBuoy,
+		roles: ["SCHOOL_ADMIN", "TEACHER", "PRINCIPAL"] as AppRole[],
+	},
 	{
 		href: "/app/settings/school",
 		label: "Profil sekolah",
