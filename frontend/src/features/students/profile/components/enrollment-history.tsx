@@ -35,6 +35,16 @@ export function EnrollmentHistory({
 								{enrollment.class_name ?? "Belum ditempatkan"} ·{" "}
 								{enrollmentStatusLabel(enrollment.status)}
 							</p>
+							{enrollment.started_at ? (
+								<p className="mt-1 text-xs text-[#637065]">
+									Dicatat{" "}
+									{new Intl.DateTimeFormat("id-ID", {
+										dateStyle: "medium",
+										timeStyle: "short",
+										timeZone,
+									}).format(new Date(enrollment.started_at))}
+								</p>
+							) : null}
 						</div>
 					))
 				) : (

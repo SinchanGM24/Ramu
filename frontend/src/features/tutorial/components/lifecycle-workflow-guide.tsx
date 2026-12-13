@@ -40,8 +40,8 @@ export function LifecycleWorkflowGuide() {
 					Setujui atau isi catatan lalu pilih Tolak.
 				</li>
 				<li>
-					<strong className="text-brand-950">Jika disetujui:</strong> perpindahan diproses sesuai
-					tanggal efektif, atau murid yang lulus masuk ke Arsip.
+					<strong className="text-brand-950">Jika disetujui:</strong> perpindahan langsung diproses,
+					atau murid yang lulus masuk ke Arsip.
 				</li>
 				<li>
 					<strong className="text-brand-950">Jika ditolak:</strong> guru melihat catatan,

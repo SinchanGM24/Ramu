@@ -24,6 +24,7 @@ export function LifecyclePage() {
 				proposals={page.proposals.data ?? []}
 				loading={page.proposals.isLoading}
 				pending={page.decide.isPending}
+				error={page.decide.error instanceof Error ? page.decide.error.message : ""}
 				onDecide={(id, decision, note) => page.decide.mutate({ id, decision, note })}
 			/>
 		);

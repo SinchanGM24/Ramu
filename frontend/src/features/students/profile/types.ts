@@ -13,6 +13,7 @@ export type Enrollment = {
 	academic_year_name: string;
 	class_name?: string;
 	status: string;
+	started_at?: string;
 };
 
 export type PublishedReport = {

@@ -5,8 +5,6 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
-import { localDate } from "@/lib/local-date";
-import { useSchoolTimeZone } from "@/features/settings/school-time-zone";
 import { LifecycleActionPanel } from "./lifecycle-action-panel";
 import { TransferStudentList } from "./transfer-student-list";
 import type { LifecycleClassGroup, LifecycleProposal, LifecycleStudent } from "../types";
@@ -32,12 +30,9 @@ export function TransferDialog({
 	const [target, setTarget] = useState(
 		previousTargets.size === 1 ? (previousItems[0]?.targetClassGroupId ?? "") : "",
 	);
-	const timeZone = useSchoolTimeZone();
-	const [effectiveOn, setEffectiveOn] = useState(
-		previousItems[0]?.effectiveOn ?? localDate(new Date(), timeZone),
-	);
 	const [reason, setReason] = useState(initialProposal?.reason ?? "");
 	const [saving, setSaving] = useState(false);
+	const [error, setError] = useState("");
 	const classGroups = useQuery({
 		queryKey: ["academic", "class-groups", "active"],
 		queryFn: () => api<LifecycleClassGroup[]>("/academic/class-groups?activeOnly=true"),
@@ -50,12 +45,12 @@ export function TransferDialog({
 					: Boolean(targetName && student.class_name === targetName),
 			)
 		: [];
-	const isToday = effectiveOn === localDate(new Date(), timeZone);
-	const hasConflict = isToday && studentsAlreadyInTarget.length > 0;
+	const hasConflict = studentsAlreadyInTarget.length > 0;
 	const valid = students.length > 0 && Boolean(target) && !hasConflict;
 	async function submit() {
 		if (!valid) return;
 		setSaving(true);
+		setError("");
 		onError("");
 		try {
 			const result = await api<{ processed?: number; submitted?: number }>(
@@ -66,7 +61,6 @@ export function TransferDialog({
 						items: students.map((student) => ({
 							studentId: student.id,
 							targetClassGroupId: target,
-							effectiveOn,
 							reason: reason || undefined,
 						})),
 						reason: reason || undefined,
@@ -82,7 +76,7 @@ export function TransferDialog({
 					: `${result.processed} murid berhasil dipindahkan.`,
 			);
 		} catch (error) {
-			onError(error instanceof Error ? error.message : "Perpindahan tidak dapat diproses.");
+			setError(error instanceof Error ? error.message : "Perpindahan tidak dapat diproses.");
 		} finally {
 			setSaving(false);
 		}
@@ -97,6 +91,15 @@ export function TransferDialog({
 					<b>Catatan Kepala Sekolah:</b> {initialProposal.review_note}
 				</p>
 			) : null}
+			<TransferStudentList students={students} />
+			<p className="mt-4 text-sm text-slate-600">
+				{isTeacher
+					? "Perpindahan berlaku saat disetujui Kepala Sekolah."
+					: "Perpindahan berlaku saat dikonfirmasi."}
+			</p>
+			<p className="mt-2 text-sm text-slate-600">
+				Jika murid memiliki perpindahan terjadwal sebelumnya, jadwal tersebut tetap berlaku.
+			</p>
 			<div className="mt-5 grid gap-3 md:grid-cols-2">
 				<label className="text-sm font-medium">
 					{term("Kelas tujuan")}
@@ -112,15 +115,6 @@ export function TransferDialog({
 							</option>
 						))}
 					</select>
-				</label>
-				<label className="text-sm font-medium">
-					Tanggal efektif
-					<input
-						type="date"
-						value={effectiveOn}
-						onChange={(event) => setEffectiveOn(event.target.value)}
-						className="mt-1 w-full rounded-xl border p-3"
-					/>
 				</label>
 				<label className="text-sm font-medium md:col-span-2">
 					Alasan atau catatan (opsional)
@@ -146,13 +140,16 @@ export function TransferDialog({
 						berada di {targetName}.
 					</p>
 					<p className="mt-1">
-						{hasConflict
-							? "Pilih tujuan lain atau batalkan dan hapus murid tersebut dari pilihan sebelum melanjutkan."
-							: "Periksa kembali penempatan murid pada tanggal efektif yang dipilih."}
+						Pilih tujuan lain atau batalkan dan hapus murid tersebut dari pilihan sebelum
+						melanjutkan.
 					</p>
 				</div>
 			) : null}
-			<TransferStudentList students={students} />
+			{error ? (
+				<p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">
+					{error}
+				</p>
+			) : null}
 			<div className="mt-6 flex justify-end gap-2">
 				<Button variant="secondary" onClick={onClose}>
 					Batal

@@ -50,13 +50,10 @@ export const lifecycleGuides: TutorialGuide[] = [
 				title: "Isi tujuan dan ajukan",
 				instructions: [
 					"Pilih kelompok tujuan.",
-					"Tentukan tanggal efektif dan isi catatan jika diperlukan.",
+					"Isi catatan jika diperlukan. Perpindahan berlaku saat disetujui Kepala Sekolah.",
 					"Periksa murid dan tujuan.",
 					"Pilih Ajukan perpindahan.",
 				],
-				image: "/tutorial/lifecycle-ajukan.png",
-				imageMobile: "/tutorial/lifecycle-ajukan-mobile.png",
-				imageAlt: "Formulir pengajuan perpindahan",
 			},
 			{
 				title: "Lihat hasil pengajuan",
@@ -160,13 +157,10 @@ export const lifecycleGuides: TutorialGuide[] = [
 				title: "Untuk perpindahan",
 				instructions: [
 					"Pilih Atur perpindahan.",
-					"Pilih kelompok tujuan dan tanggal efektif.",
+					"Pilih kelompok tujuan. Perpindahan berlaku saat dikonfirmasi.",
 					"Periksa murid dan tujuan.",
 					"Pilih Konfirmasi perpindahan.",
 				],
-				image: "/tutorial/lifecycle-admin.png",
-				imageMobile: "/tutorial/lifecycle-admin-mobile.png",
-				imageAlt: "Formulir konfirmasi perpindahan oleh Admin Sekolah",
 			},
 			{
 				title: "Untuk kelulusan",

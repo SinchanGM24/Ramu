@@ -12,6 +12,7 @@ type PrincipalProposalQueueProps = {
 	proposals: LifecycleProposal[];
 	loading: boolean;
 	pending: boolean;
+	error: string;
 	onDecide: (id: string, decision: "APPROVED" | "REJECTED", note?: string) => void;
 };
 
@@ -19,6 +20,7 @@ export function PrincipalProposalQueue({
 	proposals,
 	loading,
 	pending,
+	error,
 	onDecide,
 }: PrincipalProposalQueueProps) {
 	const { term } = useAcademicTerminology();
@@ -36,6 +38,11 @@ export function PrincipalProposalQueue({
 					</Link>
 				}
 			/>
+			{error ? (
+				<p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">
+					{error}
+				</p>
+			) : null}
 			{loading ? (
 				<Card>Memuat pengajuan…</Card>
 			) : proposals.length ? (
@@ -54,6 +61,12 @@ export function PrincipalProposalQueue({
 									</p>
 									{proposal.reason ? (
 										<p className="mt-3 text-sm text-slate-700">Catatan guru: {proposal.reason}</p>
+									) : null}
+									{proposal.operation_type === "TRANSFER" ? (
+										<p className="mt-2 text-sm text-slate-600">
+											Perpindahan berlaku saat disetujui, termasuk pengajuan lama. Jadwal
+											perpindahan yang sudah tersimpan tetap berlaku.
+										</p>
 									) : null}
 								</div>
 								<div className="flex gap-2">
@@ -83,7 +96,7 @@ export function PrincipalProposalQueue({
 													{student.targetClassName ? ` → ${student.targetClassName}` : ""}
 												</p>
 											</div>
-											{student.effectiveOn ? (
+											{proposal.operation_type === "GRADUATION" && student.effectiveOn ? (
 												<span className="text-slate-500">Berlaku {student.effectiveOn}</span>
 											) : null}
 										</div>

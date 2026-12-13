@@ -344,7 +344,7 @@ export class StudentsController {
       ).rows;
       const enrollments = (
         await client.query(
-          "SELECT enrollment.*,year.name AS academic_year_name,grouping.name AS class_name FROM student_enrollments enrollment JOIN academic_years year ON year.id=enrollment.academic_year_id AND year.school_id=enrollment.school_id LEFT JOIN class_periods period ON period.id=enrollment.class_period_id AND period.school_id=enrollment.school_id LEFT JOIN class_groups grouping ON grouping.id=period.class_group_id AND grouping.school_id=enrollment.school_id WHERE enrollment.student_id=$1 AND enrollment.school_id=$2 ORDER BY year.starts_on DESC,enrollment.effective_start_on DESC",
+          "SELECT enrollment.*,year.name AS academic_year_name,grouping.name AS class_name FROM student_enrollments enrollment JOIN academic_years year ON year.id=enrollment.academic_year_id AND year.school_id=enrollment.school_id LEFT JOIN class_periods period ON period.id=enrollment.class_period_id AND period.school_id=enrollment.school_id LEFT JOIN class_groups grouping ON grouping.id=period.class_group_id AND grouping.school_id=enrollment.school_id WHERE enrollment.student_id=$1 AND enrollment.school_id=$2 ORDER BY year.starts_on DESC,enrollment.effective_start_on DESC,enrollment.started_at DESC,enrollment.created_at DESC,enrollment.id DESC",
           [id, actor.schoolId],
         )
       ).rows;

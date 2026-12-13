@@ -50,6 +50,7 @@ export function useLifecyclePage() {
 		setResubmission(null);
 		notifyActionSuccess(message);
 		await queryClient.invalidateQueries({ queryKey: ["students"] });
+		await queryClient.invalidateQueries({ queryKey: ["lifecycle-students"] });
 		await queryClient.invalidateQueries({ queryKey: ["lifecycle", "proposals"] });
 	}
 	return {

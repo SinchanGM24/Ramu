@@ -33,7 +33,7 @@ export type LifecycleProposal = {
 		items?: {
 			studentId: string;
 			targetClassGroupId: string;
-			effectiveOn: string;
+			effectiveOn?: string;
 			reason?: string;
 		}[];
 		studentIds?: string[];

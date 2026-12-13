@@ -21,7 +21,6 @@ const date = z.string().date();
 const transferItem = z.object({
   studentId: z.string().guid(),
   targetClassGroupId: z.string().guid(),
-  effectiveOn: date,
   reason: z.string().trim().max(1000).optional(),
 });
 const transferSchema = z.object({
@@ -29,6 +28,17 @@ const transferSchema = z.object({
   reason: z.string().trim().max(1000).optional(),
   resubmittedFromRequestId: z.string().guid().optional(),
 });
+function parseNewTransfer(body: unknown) {
+  const legacy = z.object({ items: z.array(z.object({ effectiveOn: z.unknown().optional() })) }).safeParse(body);
+  if (legacy.success && legacy.data.items.some((item) => item.effectiveOn !== undefined))
+    throw new BadRequestException("Formulir perpindahan sudah diperbarui. Muat ulang halaman sebelum melanjutkan.");
+  const input = transferSchema.parse(body);
+  if (new Set(input.items.map((item) => item.targetClassGroupId)).size !== 1)
+    throw new BadRequestException("Pilih satu kelompok tujuan untuk semua murid.");
+  if (new Set(input.items.map((item) => item.studentId)).size !== input.items.length)
+    throw new BadRequestException("Murid yang sama tidak dapat dipilih lebih dari sekali.");
+  return input;
+}
 const graduationSchema = z.object({
   studentIds: z.array(z.string().guid()).min(1).max(200),
   effectiveOn: date,
@@ -171,7 +181,7 @@ export class LifecycleController {
     @Body() body: unknown,
   ) {
     const actor = this.auth.require(request, ["TEACHER"]);
-    const input = transferSchema.parse(body);
+    const input = parseNewTransfer(body);
     return this.createRequest(
       actor,
       "TRANSFER",
@@ -244,12 +254,13 @@ export class LifecycleController {
         proposal.request_type === "CONTINUATION"
       ) {
         const payload = transferSchema.parse(proposal.payload);
+        const effectiveOn = (await c.query<{ today: string }>("SELECT CURRENT_DATE::text AS today")).rows[0].today;
         for (const item of payload.items)
           await this.place(
             c,
             actor,
             operation.id,
-            item,
+            { ...item, effectiveOn },
             proposal.request_type,
             payload.reason,
           );
@@ -289,7 +300,7 @@ export class LifecycleController {
     @Body() body: unknown,
   ) {
     const actor = this.auth.require(request, ["SCHOOL_ADMIN"]);
-    return this.executeTransfer(actor, "TRANSFER", transferSchema.parse(body));
+    return this.executeTransfer(actor, "TRANSFER", parseNewTransfer(body));
   }
   @Post("continuations") async continuation(
     @Req() request: FastifyRequest,
@@ -299,7 +310,7 @@ export class LifecycleController {
     return this.executeTransfer(
       actor,
       "CONTINUATION",
-      transferSchema.parse(body),
+      parseNewTransfer(body),
     );
   }
   @Post("graduations") async graduate(
@@ -459,8 +470,9 @@ export class LifecycleController {
         type,
         input.reason,
       );
+      const effectiveOn = (await c.query<{ today: string }>("SELECT CURRENT_DATE::text AS today")).rows[0].today;
       for (const item of input.items)
-        await this.place(c, actor, operation.id, item, type, input.reason);
+        await this.place(c, actor, operation.id, { ...item, effectiveOn }, type, input.reason);
       await this.audit.record(
         {
           schoolId: actor.schoolId,
@@ -529,7 +541,7 @@ export class LifecycleController {
     c: any,
     actor: AuthContext,
     operationId: string,
-    item: z.infer<typeof transferItem>,
+    item: z.infer<typeof transferItem> & { effectiveOn: string },
     action: string,
     reason?: string,
   ) {
@@ -551,7 +563,7 @@ export class LifecycleController {
     ).rows[0];
     if (!year)
       throw new BadRequestException(
-        "Siapkan tahun ajaran yang mencakup tanggal efektif perpindahan.",
+        "Siapkan tahun ajaran yang mencakup tanggal hari ini sebelum memindahkan murid.",
       );
     const target = (
       await c.query(
@@ -570,7 +582,7 @@ export class LifecycleController {
     const source =
       (
         await c.query(
-          `SELECT * FROM student_enrollments WHERE student_id=$1 AND school_id=$2 AND academic_year_id=$3 AND effective_start_on <= $4 AND (effective_end_on IS NULL OR effective_end_on > $4) FOR UPDATE`,
+          `SELECT enrollment.*,enrollment.effective_end_on::text AS effective_end_text,period.class_group_id AS source_class_group_id FROM student_enrollments enrollment LEFT JOIN class_periods period ON period.id=enrollment.class_period_id AND period.school_id=enrollment.school_id WHERE enrollment.student_id=$1 AND enrollment.school_id=$2 AND enrollment.academic_year_id=$3 AND enrollment.effective_start_on <= $4 AND (enrollment.effective_end_on IS NULL OR enrollment.effective_end_on > $4) FOR UPDATE OF enrollment`,
           [
             item.studentId,
             actor.schoolId,
@@ -588,13 +600,14 @@ export class LifecycleController {
       );
     const enrollment = (
       await c.query(
-        "INSERT INTO student_enrollments(school_id,student_id,academic_year_id,class_period_id,status,started_at,effective_start_on) VALUES($1,$2,$3,$4,CASE WHEN $5::date > CURRENT_DATE THEN 'SCHEDULED' ELSE 'ACTIVE' END,now(),$5) RETURNING *",
+        "INSERT INTO student_enrollments(school_id,student_id,academic_year_id,class_period_id,status,started_at,effective_start_on,effective_end_on) VALUES($1,$2,$3,$4,'ACTIVE',now(),$5,$6) RETURNING *",
         [
           actor.schoolId,
           item.studentId,
           target.academic_year_id,
           target.id,
           item.effectiveOn,
+          source?.effective_end_text ?? null,
         ],
       )
     ).rows[0];
@@ -618,7 +631,7 @@ export class LifecycleController {
       item.effectiveOn,
       {
         enrollmentId: source?.id ?? null,
-        classGroupId: source?.class_period_id ?? null,
+        classGroupId: source?.source_class_group_id ?? null,
       },
       {
         enrollmentId: enrollment.id,

@@ -801,7 +801,6 @@ async function seed() {
             {
               studentId: studentIds[0],
               targetClassGroupId: groupIds["Kelas Melati"],
-              effectiveOn: "2026-11-03",
             },
           ],
         }),

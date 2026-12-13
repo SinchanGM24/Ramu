@@ -27,6 +27,7 @@ export function useLifecycleProposals(enabled: boolean, onProcessed: () => void)
 			onProcessed();
 			void queryClient.invalidateQueries({ queryKey: ["lifecycle", "proposals"] });
 			void queryClient.invalidateQueries({ queryKey: ["students"] });
+			void queryClient.invalidateQueries({ queryKey: ["lifecycle-students"] });
 		},
 	});
 	return { proposals, decide };
