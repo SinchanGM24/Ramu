@@ -21,7 +21,7 @@ export function useStudentDirectory() {
 		queryKey: ["students", page, debouncedSearch, classGroupId],
 		queryFn: ({ signal }) =>
 			api<StudentList>(
-				`/students?page=${page}&limit=${pageSize}&search=${encodeURIComponent(debouncedSearch)}${classGroupId ? `&classGroupId=${classGroupId}` : ""}`,
+				`/students?page=${page}&limit=${pageSize}&lifecycleStatus=ACTIVE&search=${encodeURIComponent(debouncedSearch)}${classGroupId ? `&classGroupId=${classGroupId}` : ""}`,
 				{ signal },
 			),
 	});

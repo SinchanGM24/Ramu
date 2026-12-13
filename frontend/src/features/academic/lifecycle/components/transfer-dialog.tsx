@@ -92,14 +92,6 @@ export function TransferDialog({
 				</p>
 			) : null}
 			<TransferStudentList students={students} />
-			<p className="mt-4 text-sm text-slate-600">
-				{isTeacher
-					? "Perpindahan berlaku saat disetujui Kepala Sekolah."
-					: "Perpindahan berlaku saat dikonfirmasi."}
-			</p>
-			<p className="mt-2 text-sm text-slate-600">
-				Jika murid memiliki perpindahan terjadwal sebelumnya, jadwal tersebut tetap berlaku.
-			</p>
 			<div className="mt-5 grid gap-3 md:grid-cols-2">
 				<label className="text-sm font-medium">
 					{term("Kelas tujuan")}
