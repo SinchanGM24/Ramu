@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import { localDate } from "@/lib/local-date";
 import { useSchoolTimeZone } from "@/features/settings/school-time-zone";
 import { LifecycleActionPanel } from "./lifecycle-action-panel";
+import { TransferStudentList } from "./transfer-student-list";
 import type { LifecycleClassGroup, LifecycleProposal, LifecycleStudent } from "../types";
 
 export function TransferDialog({
@@ -27,9 +28,9 @@ export function TransferDialog({
 }) {
 	const { term } = useAcademicTerminology();
 	const previousItems = initialProposal?.payload.items ?? [];
-	const [defaultTarget, setDefaultTarget] = useState(previousItems[0]?.targetClassGroupId ?? "");
-	const [destinations, setDestinations] = useState<Record<string, string>>(
-		Object.fromEntries(previousItems.map((item) => [item.studentId, item.targetClassGroupId])),
+	const previousTargets = new Set(previousItems.map((item) => item.targetClassGroupId));
+	const [target, setTarget] = useState(
+		previousTargets.size === 1 ? (previousItems[0]?.targetClassGroupId ?? "") : "",
 	);
 	const timeZone = useSchoolTimeZone();
 	const [effectiveOn, setEffectiveOn] = useState(
@@ -41,7 +42,7 @@ export function TransferDialog({
 		queryKey: ["academic", "class-groups", "active"],
 		queryFn: () => api<LifecycleClassGroup[]>("/academic/class-groups?activeOnly=true"),
 	});
-	const valid = students.every((student) => destinations[student.id] || defaultTarget);
+	const valid = students.length > 0 && Boolean(target);
 	async function submit() {
 		if (!valid) return;
 		setSaving(true);
@@ -54,7 +55,7 @@ export function TransferDialog({
 					body: JSON.stringify({
 						items: students.map((student) => ({
 							studentId: student.id,
-							targetClassGroupId: destinations[student.id] || defaultTarget,
+							targetClassGroupId: target,
 							effectiveOn,
 							reason: reason || undefined,
 						})),
@@ -88,10 +89,10 @@ export function TransferDialog({
 			) : null}
 			<div className="mt-5 grid gap-3 md:grid-cols-2">
 				<label className="text-sm font-medium">
-					{term("\n\t\t\t\t\tKelas tujuan default\n\t\t\t\t\t")}
+					{term("Kelas tujuan")}
 					<select
-						value={defaultTarget}
-						onChange={(event) => setDefaultTarget(event.target.value)}
+						value={target}
+						onChange={(event) => setTarget(event.target.value)}
 						className="mt-1 w-full rounded-xl border p-3"
 					>
 						<option value="">{term("Pilih kelas")}</option>
@@ -120,33 +121,12 @@ export function TransferDialog({
 					/>
 				</label>
 			</div>
-			<h3 className="mt-6 font-bold">Tinjau murid dan tujuan</h3>
-			<div className="mt-3 max-h-64 divide-y overflow-y-auto rounded-xl border">
-				{students.map((student) => (
-					<div key={student.id} className="grid gap-2 p-3 text-sm md:grid-cols-[1fr_220px]">
-						<span>
-							<b>{student.name}</b>
-							<span className="ml-2 text-slate-500">
-								{student.class_name || "Belum ditempatkan"}
-							</span>
-						</span>
-						<select
-							value={destinations[student.id] || defaultTarget}
-							onChange={(event) =>
-								setDestinations((value) => ({ ...value, [student.id]: event.target.value }))
-							}
-							className="rounded-lg border p-2"
-						>
-							<option value="">Pilih tujuan</option>
-							{classGroups.data?.map((group) => (
-								<option key={group.id} value={group.id}>
-									{group.name}
-								</option>
-							))}
-						</select>
-					</div>
-				))}
-			</div>
+			{previousTargets.size > 1 ? (
+				<p className="mt-4 text-sm text-amber-800">
+					Pengajuan sebelumnya memiliki beberapa tujuan. Pilih satu tujuan untuk semua murid.
+				</p>
+			) : null}
+			<TransferStudentList students={students} />
 			<div className="mt-6 flex justify-end gap-2">
 				<Button variant="secondary" onClick={onClose}>
 					Batal
