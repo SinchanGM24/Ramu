@@ -3,6 +3,7 @@ export type LifecycleStudent = {
 	name: string;
 	student_number?: string | null;
 	class_name?: string | null;
+	class_group_id?: string | null;
 	lifecycle_status: "ACTIVE" | "GRADUATED";
 };
 export type LifecycleClassGroup = { id: string; name: string };

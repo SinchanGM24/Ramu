@@ -51,6 +51,7 @@ type Snapshot = {
 };
 type PublishedVersion = {
 	current_status: string;
+	student_lifecycle_status: "ACTIVE" | "GRADUATED";
 	id: string;
 	version_number: number;
 	published_at: string;
@@ -125,7 +126,8 @@ export function PublishedReportPage({
 									Kirim ke wali
 								</Link>
 							) : null}
-							{query.data.current_status === "PUBLISHED" ? (
+							{query.data.current_status === "PUBLISHED" &&
+							query.data.student_lifecycle_status === "ACTIVE" ? (
 								<StartReportCorrectionAction reportId={id} />
 							) : null}
 							<button

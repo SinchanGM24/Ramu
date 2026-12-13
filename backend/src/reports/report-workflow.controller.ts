@@ -60,14 +60,24 @@ export class ReportWorkflowController {
     const actor = this.auth.require(request, ["SCHOOL_ADMIN", "PRINCIPAL"]);
     return this.db.transaction(async (client) => {
       const report = (
-        await client.query<{ id: string }>(
-          "SELECT id FROM reports WHERE id=$1 AND school_id=$2 AND status='PUBLISHED' FOR UPDATE",
+        await client.query<{ id: string; student_id: string }>(
+          "SELECT id,student_id FROM reports WHERE id=$1 AND school_id=$2 AND status='PUBLISHED' FOR UPDATE",
           [id, actor.schoolId],
         )
       ).rows[0];
       if (!report)
         throw new ConflictException(
           "Hanya raport terbit yang dapat dibuatkan koreksi",
+        );
+      const student = (
+        await client.query<{ lifecycle_status: string }>(
+          "SELECT lifecycle_status FROM students WHERE id=$1 AND school_id=$2 FOR UPDATE",
+          [report.student_id, actor.schoolId],
+        )
+      ).rows[0];
+      if (!student || student.lifecycle_status !== "ACTIVE")
+        throw new ConflictException(
+          "Raport murid yang sudah lulus tidak dapat dikoreksi.",
         );
       const previousVersion = (
         await client.query<{ id: string; version_number: number }>(

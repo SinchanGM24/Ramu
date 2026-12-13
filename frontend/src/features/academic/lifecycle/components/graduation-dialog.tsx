@@ -102,7 +102,7 @@ export function GraduationDialog({
 				<Button variant="secondary" onClick={onClose}>
 					Batal
 				</Button>
-				<Button variant="danger" disabled={saving} onClick={() => void submit()}>
+				<Button disabled={saving} onClick={() => void submit()}>
 					{saving ? "Memproses…" : isTeacher ? "Ajukan kelulusan" : "Konfirmasi kelulusan"}
 				</Button>
 			</div>

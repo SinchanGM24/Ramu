@@ -387,6 +387,7 @@ const preview = {
 
 const publishedVersion = {
 	current_status: "DRAFT",
+	student_lifecycle_status: "ACTIVE",
 	id: "demo-version-1",
 	version_number: 1,
 	published_at: "2026-10-01T08:00:00.000Z",

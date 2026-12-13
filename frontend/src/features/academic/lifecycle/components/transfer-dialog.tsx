@@ -42,7 +42,17 @@ export function TransferDialog({
 		queryKey: ["academic", "class-groups", "active"],
 		queryFn: () => api<LifecycleClassGroup[]>("/academic/class-groups?activeOnly=true"),
 	});
-	const valid = students.length > 0 && Boolean(target);
+	const targetName = classGroups.data?.find((group) => group.id === target)?.name;
+	const studentsAlreadyInTarget = target
+		? students.filter((student) =>
+				student.class_group_id
+					? student.class_group_id === target
+					: Boolean(targetName && student.class_name === targetName),
+			)
+		: [];
+	const isToday = effectiveOn === localDate(new Date(), timeZone);
+	const hasConflict = isToday && studentsAlreadyInTarget.length > 0;
+	const valid = students.length > 0 && Boolean(target) && !hasConflict;
 	async function submit() {
 		if (!valid) return;
 		setSaving(true);
@@ -125,6 +135,22 @@ export function TransferDialog({
 				<p className="mt-4 text-sm text-amber-800">
 					Pengajuan sebelumnya memiliki beberapa tujuan. Pilih satu tujuan untuk semua murid.
 				</p>
+			) : null}
+			{studentsAlreadyInTarget.length > 0 ? (
+				<div
+					role={hasConflict ? "alert" : "status"}
+					className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
+				>
+					<p>
+						{studentsAlreadyInTarget.map((student) => student.name).join(", ")} saat ini sudah
+						berada di {targetName}.
+					</p>
+					<p className="mt-1">
+						{hasConflict
+							? "Pilih tujuan lain atau batalkan dan hapus murid tersebut dari pilihan sebelum melanjutkan."
+							: "Periksa kembali penempatan murid pada tanggal efektif yang dipilih."}
+					</p>
+				</div>
 			) : null}
 			<TransferStudentList students={students} />
 			<div className="mt-6 flex justify-end gap-2">

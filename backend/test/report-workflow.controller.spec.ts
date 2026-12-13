@@ -85,6 +85,32 @@ describe("ReportWorkflowController", () => {
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
+  it.each(["SCHOOL_ADMIN", "PRINCIPAL"] as const)(
+    "prevents %s from correcting a graduated student's report",
+    async (role) => {
+      const queries: Array<{ sql: string; values: unknown[] }> = [];
+      const auditCalls: unknown[] = [];
+      const db = {
+        transaction: async (callback: (client: { query: (sql: string, values: unknown[]) => Promise<{ rows: Array<Record<string, unknown>> }> }) => Promise<unknown>) =>
+          callback({ query: async (sql, values) => {
+            queries.push({ sql, values });
+            if (sql.startsWith("SELECT id,student_id FROM reports")) return { rows: [{ id: "report-1", student_id: "student-1" }] };
+            if (sql.startsWith("SELECT lifecycle_status FROM students")) return { rows: [{ lifecycle_status: "GRADUATED" }] };
+            return { rows: [] };
+          } }),
+      };
+      const controller = new ReportWorkflowController(new AuthService({} as never), db as never, { record: async (event: unknown) => { auditCalls.push(event); } } as never);
+
+      await expect(controller.startCorrection(request(role), "report-1"))
+        .rejects.toThrow("Raport murid yang sudah lulus tidak dapat dikoreksi.");
+      expect(queries[0].values).toEqual(["report-1", "school-1"]);
+      expect(queries[1].values).toEqual(["student-1", "school-1"]);
+      expect(queries[1].sql).toContain("FOR UPDATE");
+      expect(queries).toHaveLength(2);
+      expect(auditCalls).toHaveLength(0);
+    },
+  );
+
   it("starts a correction without mutating the previous version, parent access, or delivery history", async () => {
     const queries: Array<{ sql: string; values: unknown[] }> = [];
     const auditCalls: Array<{ action: string; metadata?: Record<string, unknown> }> = [];
@@ -100,7 +126,8 @@ describe("ReportWorkflowController", () => {
         callback({
           query: async (sql, values) => {
             queries.push({ sql, values });
-            if (sql.startsWith("SELECT id FROM reports")) return { rows: [{ id: "report-1" }] };
+            if (sql.startsWith("SELECT id,student_id FROM reports")) return { rows: [{ id: "report-1", student_id: "student-1" }] };
+            if (sql.startsWith("SELECT lifecycle_status FROM students")) return { rows: [{ lifecycle_status: "ACTIVE" }] };
             if (sql.startsWith("SELECT id,version_number FROM report_versions")) {
               return { rows: [{ id: "version-1", version_number: 1 }] };
             }
