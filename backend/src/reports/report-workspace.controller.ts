@@ -12,7 +12,7 @@ import {
 } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
-import { templateNameForAge } from "../assessment/age-template";
+import { ensureAgeTemplate, templateNameForAge } from "../assessment/age-template";
 import { seedAgeNarrativeMetadata } from "../assessment/seed-age-narrative-metadata";
 import { AuditService } from "../audit/audit.service";
 import { AuthService } from "../auth/auth.service";
@@ -28,6 +28,11 @@ import {
 } from "./narrative-generator";
 
 const narrativeSchema = z.object({ content: z.string().max(5000) });
+const resetTemplateSchema = z.object({
+  confirmed: z.literal(true),
+  expectedCurrentAge: z.number().int().min(3).max(5),
+  expectedTemplateAge: z.number().int().min(3).max(5),
+});
 const narrativeEngineVersion = (age: number) =>
   age === 3 || age === 5
     ? `${SMART_NARRATIVE_ENGINE_VERSION}-usia-v2`
@@ -40,6 +45,50 @@ export class ReportWorkspaceController {
     private readonly db: DatabaseService,
     private readonly audit: AuditService,
   ) {}
+
+  @Post(":id/workspace/reset-template")
+  async resetTemplate(@Req() request: FastifyRequest, @Param("id") id: string, @Body() body: unknown) {
+    const actor = this.auth.require(request, ["SCHOOL_ADMIN", "TEACHER"]);
+    const input = resetTemplateSchema.parse(body);
+    return this.db.transaction(async (client) => {
+      const report = (await client.query<{ id: string; student_id: string; semester_id: string; status: string; template_age_min: number }>(
+        "SELECT id,student_id,semester_id,status,template_age_min FROM reports WHERE id=$1 AND school_id=$2 FOR UPDATE",
+        [id, actor.schoolId],
+      )).rows[0];
+      if (!report) throw new NotFoundException("Raport tidak ditemukan");
+      await assertReportAccess(client, actor, id);
+      if (report.status !== "DRAFT") throw new ConflictException("Hanya draf yang dapat dimulai ulang.");
+      const published = await client.query("SELECT 1 FROM report_versions WHERE report_id=$1 AND school_id=$2 LIMIT 1", [id, actor.schoolId]);
+      if (published.rowCount) throw new ConflictException("Raport yang pernah diterbitkan tidak dapat dimulai ulang dengan template lain.");
+      const enrollment = (await client.query<{ id: string; age_min: number | null; age_max: number | null }>(
+        `SELECT enrollment.id, grouping.age_min, grouping.age_max FROM student_enrollments enrollment
+         JOIN semesters semester ON semester.id=$2 AND semester.school_id=$3 AND semester.academic_year_id=enrollment.academic_year_id
+         JOIN class_periods period ON period.id=enrollment.class_period_id AND period.school_id=$3
+         JOIN class_groups grouping ON grouping.id=period.class_group_id AND grouping.school_id=$3
+         WHERE enrollment.student_id=$1 AND enrollment.school_id=$3 AND enrollment.effective_start_on<=CURRENT_DATE
+           AND (enrollment.effective_end_on IS NULL OR enrollment.effective_end_on>CURRENT_DATE)
+         ORDER BY enrollment.effective_start_on DESC LIMIT 1 FOR UPDATE OF enrollment`,
+        [report.student_id, report.semester_id, actor.schoolId],
+      )).rows[0];
+      const age = enrollment?.age_min;
+      if (age == null || ![3, 4, 5].includes(age) || enrollment.age_max !== age + 1)
+        throw new BadRequestException("Penempatan aktif belum memiliki kategori usia yang sesuai.");
+      if (age === report.template_age_min || age !== input.expectedCurrentAge || report.template_age_min !== input.expectedTemplateAge)
+        throw new ConflictException("Kategori usia sudah berubah. Muat ulang raport sebelum mencoba lagi.");
+      await ensureAgeTemplate(client, actor.schoolId, age);
+      const assessments = await client.query(`DELETE FROM student_assessments assessment USING indicators indicator,sub_areas subarea,development_areas area,assessment_frameworks framework
+        WHERE assessment.school_id=$1 AND assessment.student_id=$2 AND assessment.semester_id=$3
+          AND indicator.id=assessment.indicator_id AND indicator.school_id=$1 AND subarea.id=indicator.sub_area_id AND subarea.school_id=$1
+          AND area.id=subarea.development_area_id AND area.school_id=$1 AND framework.id=area.framework_id AND framework.school_id=$1
+          AND framework.name=ANY($4::text[])`,
+        [actor.schoolId, report.student_id, report.semester_id, [templateNameForAge(report.template_age_min), templateNameForAge(age)]]);
+      const narratives = await client.query("DELETE FROM report_narratives WHERE report_id=$1 AND school_id=$2", [id, actor.schoolId]);
+      await client.query("UPDATE reports SET student_enrollment_id=$3,template_age_min=$4,template_age_max=$5,updated_at=now() WHERE id=$1 AND school_id=$2", [id, actor.schoolId, enrollment.id, age, age + 1]);
+      await this.audit.record({ schoolId: actor.schoolId, actorUserId: actor.userId, action: "report.template_reset", entityType: "report", entityId: id,
+        metadata: { previousAge: report.template_age_min, newAge: age, assessmentsRemoved: assessments.rowCount, narrativesRemoved: narratives.rowCount } }, client);
+      return { ok: true };
+    }, actor.schoolId);
+  }
 
   @Get(":id/workspace")
   async workspace(@Req() request: FastifyRequest, @Param("id") id: string) {
@@ -187,7 +236,7 @@ export class ReportWorkspaceController {
     return this.db.transaction(async (client) => {
       const report = (
         await client.query<{ status: string; template_age_min: number }>(
-          "SELECT status,template_age_min FROM reports WHERE id=$1 AND school_id=$2",
+          "SELECT status,template_age_min FROM reports WHERE id=$1 AND school_id=$2 FOR UPDATE",
           [id, actor.schoolId],
         )
       ).rows[0];
@@ -260,7 +309,7 @@ export class ReportWorkspaceController {
           nickname: string | null;
           template_age_min: number;
         }>(
-          `SELECT r.student_id,r.semester_id,r.status,r.template_age_min,s.name AS student_name,s.nickname FROM reports r JOIN students s ON s.id=r.student_id AND s.school_id=r.school_id WHERE r.id=$1 AND r.school_id=$2`,
+          `SELECT r.student_id,r.semester_id,r.status,r.template_age_min,s.name AS student_name,s.nickname FROM reports r JOIN students s ON s.id=r.student_id AND s.school_id=r.school_id WHERE r.id=$1 AND r.school_id=$2 FOR UPDATE OF r`,
           [id, actor.schoolId],
         )
       ).rows[0];

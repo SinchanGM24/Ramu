@@ -76,6 +76,18 @@ function publicationPreparationClient(
 }
 
 describe("ReportsController", () => {
+  it.each(["SUBMITTED", "IN_REVIEW", "APPROVED", "PUBLISHED"])("rejects legacy narrative changes while report is %s", async (status) => {
+    const queries: string[] = [];
+    const controller = new ReportsController(
+      new AuthService({} as never),
+      { transaction: async (callback: (client: unknown) => Promise<unknown>) => callback({ query: async (sql: string) => { queries.push(sql); return { rows: [{ id: "report-1", status }], rowCount: 1 }; } }) } as never,
+      {} as never,
+      {} as never,
+    );
+    await expect(controller.narrative(schoolAdminRequest, "report-1", "area-1", { content: "Isi baru" })).rejects.toThrow("Raport tidak dapat diubah pada status saat ini");
+    expect(queries).toHaveLength(1);
+    expect(queries[0]).toContain("school_id=$2 FOR UPDATE");
+  });
   it("loads preview extracurricular data only for the authorized report and school", async () => {
     const queries: Array<{ sql: string; values?: unknown[] }> = [];
     const client = { query: async (sql: string, values?: unknown[]) => {

@@ -8,8 +8,10 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { ReportRevisionNote } from "@/features/reports/components/report-revision-note";
 import type { ProgressItem } from "../types";
 import { getReportDestination, pageSize, statusCopy } from "../utils";
+import { ReportTemplateAdjustment } from "./report-template-adjustment";
 
 type Props = {
+	canAdjust: boolean;
 	classes: { id: string; name: string }[];
 	classGroupId: string;
 	counts: {
@@ -35,6 +37,7 @@ type Props = {
 };
 
 export function ReportProgressList({
+	canAdjust,
 	classes,
 	classGroupId,
 	counts,
@@ -99,10 +102,10 @@ export function ReportProgressList({
 			<div className="hidden border-t border-[#edf0e8] md:block">
 				<table className="w-full table-fixed text-left text-sm">
 					<colgroup>
-						<col className="w-[30%]" />
-						<col className="w-[22%]" />
-						<col className="w-[28%]" />
-						<col className="w-[10.5rem]" />
+						<col className="w-[calc(35%_-_6.3rem)]" />
+						<col className="w-[calc(25%_-_4.5rem)]" />
+						<col className="w-[calc(40%_-_7.2rem)]" />
+						<col className="w-[18rem]" />
 					</colgroup>
 					<thead className="border-b border-[#e7e9df] bg-[#f5f7f1] text-xs text-[#667168]">
 						<tr>
@@ -167,18 +170,28 @@ export function ReportProgressList({
 											<CompletionProgress percent={item.completion_percent} />
 										</td>
 										<td className="px-5 py-4 text-right sm:px-6">
-											{next ? (
-												<Link href={next.href}>
-													<Button variant="secondary">{next.label}</Button>
-												</Link>
-											) : (
-												<Button
-													disabled={Boolean(creatingStudentId)}
-													onClick={() => onCreateDraft(item.id)}
-												>
-													{creatingStudentId === item.id ? "Menyiapkan…" : "Buat draf"}
-												</Button>
-											)}
+											<div className="flex items-start justify-end gap-2">
+												{next ? (
+													<Link href={next.href}>
+														<Button variant="secondary" className="min-h-9 px-2 text-xs">
+															{next.label}
+														</Button>
+													</Link>
+												) : (
+													<Button
+														disabled={Boolean(creatingStudentId)}
+														onClick={() => onCreateDraft(item.id)}
+													>
+														{creatingStudentId === item.id ? "Menyiapkan…" : "Buat draf"}
+													</Button>
+												)}
+												{canAdjust &&
+												item.status === "DRAFT" &&
+												item.report_id &&
+												!item.latest_published_version_number ? (
+													<ReportTemplateAdjustment item={item} />
+												) : null}
+											</div>
 										</td>
 									</tr>
 								);
@@ -230,12 +243,10 @@ export function ReportProgressList({
 								</div>
 								<div className="mt-4 border-t border-[#edf0e8] pt-3">
 									<CompletionProgress percent={item.completion_percent} />
-									<div className="mt-3">
+									<div className="mt-3 flex flex-wrap items-start gap-2">
 										{next ? (
 											<Link href={next.href}>
-												<Button variant="secondary" className="w-full">
-													{next.label}
-												</Button>
+												<Button variant="secondary">{next.label}</Button>
 											</Link>
 										) : (
 											<Button
@@ -246,6 +257,12 @@ export function ReportProgressList({
 												{creatingStudentId === item.id ? "Menyiapkan…" : "Buat draf"}
 											</Button>
 										)}
+										{canAdjust &&
+										item.status === "DRAFT" &&
+										item.report_id &&
+										!item.latest_published_version_number ? (
+											<ReportTemplateAdjustment item={item} />
+										) : null}
 									</div>
 								</div>
 							</article>

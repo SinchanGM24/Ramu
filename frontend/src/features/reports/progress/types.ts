@@ -11,6 +11,9 @@ export type ProgressItem = {
 	name: string;
 	class_name?: string | null;
 	report_id?: string;
+	template_age_min?: number | null;
+	current_age_min?: number | null;
+	current_age_max?: number | null;
 	revision_note?: string | null;
 	status?: ReportStatus;
 	completion_percent: number;

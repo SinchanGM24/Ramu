@@ -37,6 +37,36 @@ function whatsappPhone(phone: string) {
   return normalized;
 }
 
+function guardianGreeting(
+  relationship: string | null | undefined,
+  guardianName: string,
+) {
+  const name = guardianName.trim().replace(/\s+/g, " ");
+  const relation = relationship?.trim().replace(/\s+/g, " ") || "Wali";
+  const title =
+    relation.charAt(0).toLocaleUpperCase("id-ID") + relation.slice(1);
+  const normalizedName = name.toLocaleLowerCase("id-ID");
+  const normalizedTitle = title.toLocaleLowerCase("id-ID");
+  const alreadyNamed =
+    normalizedName === normalizedTitle ||
+    normalizedName.startsWith(`${normalizedTitle} `);
+  const relationWords: Record<string, string[]> = {
+    ibu: ["ibu", "bu"],
+    bunda: ["bunda", "ibu", "bu"],
+    mama: ["mama", "ibu", "bu"],
+    ayah: ["ayah", "bapak", "pak"],
+    bapak: ["bapak", "pak", "ayah"],
+  };
+  const alreadyAddressed = (
+    relationWords[normalizedTitle] ??
+    relationWords[normalizedTitle.split(" ")[0]] ??
+    []
+  ).some(
+    (word) => normalizedName === word || normalizedName.startsWith(`${word} `),
+  );
+  return alreadyNamed || alreadyAddressed ? name : `${title} ${name}`;
+}
+
 @Controller()
 export class ReportDeliveriesController {
   constructor(
@@ -46,17 +76,33 @@ export class ReportDeliveriesController {
   ) {}
 
   @Post("reports/:reportId/book-share")
-  async shareBook(@Req() request: FastifyRequest, @Param("reportId") reportId: string, @Body() body: unknown) {
+  async shareBook(
+    @Req() request: FastifyRequest,
+    @Param("reportId") reportId: string,
+    @Body() body: unknown,
+  ) {
     const actor = this.auth.require(request, ["SCHOOL_ADMIN", "TEACHER"]);
-    const input = z.object({ guardianContactId: z.string().guid(), token: z.string().min(22).max(128) }).parse(body);
+    const input = z
+      .object({
+        guardianContactId: z.string().guid(),
+        token: z.string().min(22).max(128),
+      })
+      .parse(body);
     return this.db.transaction(async (client) => {
-      if (actor.role === "TEACHER") await assertReportAccess(client, actor, reportId);
-      const row = (await client.query<{
-        student_name: string; student_number: string; school_name: string;
-        guardian_name: string; phone: string; version_id: string;
-      }>(
-        `SELECT student.name AS student_name,student.student_number,school.name AS school_name,
-                guardian.name AS guardian_name,guardian.phone,version.id AS version_id
+      if (actor.role === "TEACHER")
+        await assertReportAccess(client, actor, reportId);
+      const row = (
+        await client.query<{
+          student_name: string;
+          student_number: string;
+          school_name: string;
+          guardian_name: string;
+          relationship: string;
+          phone: string;
+          version_id: string;
+        }>(
+          `SELECT student.name AS student_name,student.student_number,school.name AS school_name,
+                guardian.name AS guardian_name,guardian.relationship,guardian.phone,version.id AS version_id
          FROM reports report
          JOIN students student ON student.id=report.student_id AND student.school_id=report.school_id
          JOIN schools school ON school.id=report.school_id
@@ -65,21 +111,56 @@ export class ReportDeliveriesController {
          JOIN LATERAL (SELECT id FROM report_versions WHERE report_id=report.id AND school_id=report.school_id ORDER BY version_number DESC LIMIT 1) version ON true
          WHERE report.id=$1 AND report.school_id=$2 AND guardian.id=$3
            AND guardian.is_active AND guardian.is_delivery_recipient AND book.token_hash=$4`,
-        [reportId, actor.schoolId, input.guardianContactId, hash(input.token)],
-      )).rows[0];
-      if (!row) throw new BadRequestException("Token buku atau kontak wali tidak valid, atau raport belum diterbitkan.");
+          [
+            reportId,
+            actor.schoolId,
+            input.guardianContactId,
+            hash(input.token),
+          ],
+        )
+      ).rows[0];
+      if (!row)
+        throw new BadRequestException(
+          "Token buku atau kontak wali tidak valid, atau raport belum diterbitkan.",
+        );
       const phone = whatsappPhone(row.phone);
-      const origin = (process.env.FRONTEND_ORIGIN || "http://localhost:3001").split(",")[0].trim().replace(/\/$/, "");
-      const delivery = (await client.query<{ id: string }>(
-        `INSERT INTO report_deliveries(school_id,report_version_id,guardian_contact_id,recipient_phone,whatsapp_opened_at,attempt_count)
+      const origin = (process.env.FRONTEND_ORIGIN || "http://localhost:3001")
+        .split(",")[0]
+        .trim()
+        .replace(/\/$/, "");
+      const delivery = (
+        await client.query<{ id: string }>(
+          `INSERT INTO report_deliveries(school_id,report_version_id,guardian_contact_id,recipient_phone,whatsapp_opened_at,attempt_count)
          VALUES($1,$2,$3,$4,now(),1)
          ON CONFLICT(report_version_id,guardian_contact_id) DO UPDATE SET recipient_phone=EXCLUDED.recipient_phone,whatsapp_opened_at=now(),attempt_count=report_deliveries.attempt_count+1,updated_at=now()
          RETURNING id`,
-        [actor.schoolId, row.version_id, input.guardianContactId, row.phone],
-      )).rows[0];
-      await this.audit.record({ schoolId: actor.schoolId, actorUserId: actor.userId, action: "report_book.whatsapp_opened", entityType: "report_delivery", entityId: delivery.id }, client);
-      const message = [`Assalamu'alaikum Bapak/Ibu ${row.guardian_name},`, "", `Berikut buku raport ${row.student_name} dari ${row.school_name}:`, "", `Halaman raport: ${origin}/raport`, `Nomor induk: ${row.student_number}`, `Token akses: ${input.token}`, "", "Simpan informasi ini untuk membuka buku raport."].join("\n");
-      return { whatsAppUrl: `https://wa.me/${phone}?text=${encodeURIComponent(message)}` };
+          [actor.schoolId, row.version_id, input.guardianContactId, row.phone],
+        )
+      ).rows[0];
+      await this.audit.record(
+        {
+          schoolId: actor.schoolId,
+          actorUserId: actor.userId,
+          action: "report_book.whatsapp_opened",
+          entityType: "report_delivery",
+          entityId: delivery.id,
+        },
+        client,
+      );
+      const message = [
+        `Assalamu'alaikum ${guardianGreeting(row.relationship, row.guardian_name)},`,
+        "",
+        `Berikut buku raport ${row.student_name} dari ${row.school_name}:`,
+        "",
+        `Halaman raport: ${origin}/raport`,
+        `Nomor induk: ${row.student_number}`,
+        `Token akses: ${input.token}`,
+        "",
+        "Simpan informasi ini untuk membuka buku raport.",
+      ].join("\n");
+      return {
+        whatsAppUrl: `https://wa.me/${phone}?text=${encodeURIComponent(message)}`,
+      };
     }, actor.schoolId);
   }
 
@@ -107,7 +188,12 @@ export class ReportDeliveriesController {
              d.created_at >= make_timestamptz($4,COALESCE($3,1),1,0,0,0,current_setting('TimeZone'))
              AND d.created_at < (make_date($4,COALESCE($3,1),1) + CASE WHEN $3::int IS NULL THEN interval '1 year' ELSE interval '1 month' END) AT TIME ZONE current_setting('TimeZone')
            )) AND ($3::int IS NULL OR $4::int IS NOT NULL OR EXTRACT(MONTH FROM d.created_at AT TIME ZONE current_setting('TimeZone'))=$3)`;
-      const values = [reportId, actor.schoolId, period.month ?? null, period.year ?? null];
+      const values = [
+        reportId,
+        actor.schoolId,
+        period.month ?? null,
+        period.year ?? null,
+      ];
       const [result, count] = await Promise.all([
         client.query(
           `SELECT d.id, d.channel, d.recipient_phone, d.status, d.attempt_count, d.failure_reason,
@@ -116,9 +202,17 @@ export class ReportDeliveriesController {
            ${source} ORDER BY d.created_at DESC,d.id DESC LIMIT $5 OFFSET $6`,
           [...values, limit, (safePage - 1) * limit],
         ),
-        client.query<{ total: number }>(`SELECT count(*)::int AS total ${source}`, values),
+        client.query<{ total: number }>(
+          `SELECT count(*)::int AS total ${source}`,
+          values,
+        ),
       ]);
-      return { items: result.rows, total: count.rows[0]?.total ?? 0, page: safePage, limit };
+      return {
+        items: result.rows,
+        total: count.rows[0]?.total ?? 0,
+        page: safePage,
+        limit,
+      };
     }, actor.schoolId);
   }
 
@@ -312,12 +406,16 @@ export class ReportDeliveriesController {
   @Post("deliveries/:deliveryId/regenerate-access")
   regenerateAccess(@Req() request: FastifyRequest) {
     this.auth.require(request, ["SCHOOL_ADMIN"]);
-    throw new GoneException("Gunakan token buku raport murid untuk membagikan akses.");
+    throw new GoneException(
+      "Gunakan token buku raport murid untuk membagikan akses.",
+    );
   }
 
   @Post("deliveries/:deliveryId/open-whatsapp")
   openWhatsApp(@Req() request: FastifyRequest) {
     this.auth.require(request, ["SCHOOL_ADMIN", "TEACHER"]);
-    throw new GoneException("Gunakan token buku raport murid untuk membagikan akses.");
+    throw new GoneException(
+      "Gunakan token buku raport murid untuk membagikan akses.",
+    );
   }
 }

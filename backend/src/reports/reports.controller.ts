@@ -168,6 +168,7 @@ export class ReportsController implements OnModuleInit {
               GROUP BY narrative.report_id
             ), progress_rows AS (
             SELECT student.id,student.name,grouping.name AS class_name,report.id AS report_id,report.status,
+              report.template_age_min,grouping.age_min AS current_age_min,grouping.age_max AS current_age_max,
               report.submitted_at,report.updated_at AS report_updated_at,
               (SELECT version.version_number
                FROM report_versions version
@@ -441,7 +442,7 @@ export class ReportsController implements OnModuleInit {
           semester_id: string;
           status: string;
           template_age_min: number;
-        }>("SELECT student_id,semester_id,status,template_age_min FROM reports WHERE id=$1 AND school_id=$2", [
+        }>("SELECT student_id,semester_id,status,template_age_min FROM reports WHERE id=$1 AND school_id=$2 FOR UPDATE", [
           id,
           actor.schoolId,
         ])
@@ -1034,14 +1035,14 @@ export class ReportsController implements OnModuleInit {
       .parse(body);
     return this.db.transaction(async (client) => {
       const report = await client.query(
-        "SELECT id,status FROM reports WHERE id=$1",
-        [id],
+        "SELECT id,status FROM reports WHERE id=$1 AND school_id=$2 FOR UPDATE",
+        [id, actor.schoolId],
       );
       if (!report.rowCount)
         throw new NotFoundException("Raport tidak ditemukan");
       await assertReportAccess(client, actor, id);
-      if (report.rows[0].status === "PUBLISHED")
-        throw new ConflictException("Raport terbit tidak dapat diubah");
+      if (!["DRAFT", "REVISION_REQUIRED"].includes(report.rows[0].status))
+        throw new ConflictException("Raport tidak dapat diubah pada status saat ini");
       const saved = (
         await client.query(
           "INSERT INTO report_narratives(school_id,report_id,development_area_id,content,updated_by) SELECT $1,$2,$3,$4,$5 WHERE EXISTS(SELECT 1 FROM development_areas a JOIN assessment_frameworks f ON f.id=a.framework_id AND f.school_id=a.school_id JOIN reports r ON r.id=$2 AND r.school_id=a.school_id WHERE a.id=$3 AND a.school_id=$1 AND f.name=CASE r.template_age_min WHEN 3 THEN 'DEFAULT_TK_REPORT_TEMPLATE_3_4_V1' WHEN 5 THEN 'DEFAULT_TK_REPORT_TEMPLATE_5_6_V1' ELSE 'DEFAULT_TK_REPORT_TEMPLATE' END) ON CONFLICT(report_id,development_area_id) DO UPDATE SET content=EXCLUDED.content,updated_by=EXCLUDED.updated_by,updated_at=now() RETURNING *",

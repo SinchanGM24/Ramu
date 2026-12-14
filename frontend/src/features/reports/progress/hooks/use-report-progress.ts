@@ -5,10 +5,12 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { api } from "@/lib/api";
 import type { ProgressPage, Semester } from "../types";
 import { pageSize } from "../utils";
+import { authSessionQueryOptions } from "@/features/auth/session";
 
 export function useReportProgress() {
 	const queryClient = useQueryClient();
 	const router = useRouter();
+	const session = useQuery(authSessionQueryOptions);
 	const [search, setSearch] = useState("");
 	const [page, setPage] = useState(1);
 	const [classGroupId, setClassGroupId] = useState("");
@@ -67,6 +69,7 @@ export function useReportProgress() {
 
 	return {
 		activeSemester,
+		canAdjust: session.data?.role === "SCHOOL_ADMIN" || session.data?.role === "TEACHER",
 		classes,
 		classGroupId,
 		counts,

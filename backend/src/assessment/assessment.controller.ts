@@ -94,6 +94,7 @@ export class AssessmentController {
         studentId,
         input.semesterId,
       );
+      await client.query("SELECT id FROM reports WHERE school_id=$1 AND student_id=$2 AND semester_id=$3 FOR UPDATE", [actor.schoolId, studentId, input.semesterId]);
       const age = await this.resolveTemplateAge(client, actor.schoolId, studentId, input.semesterId);
       const valid = await client.query(
         `SELECT 1 FROM students s JOIN semesters sem ON sem.id=$2

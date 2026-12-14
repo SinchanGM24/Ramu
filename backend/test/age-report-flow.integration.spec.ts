@@ -149,6 +149,34 @@ describe.skipIf(process.env.AGE_REPORT_TEST_DATABASE_URL === undefined)("age-spe
         expect(pdfSnapshot.student.age_min).toBe(entry.age);
         expect((await client.query("SELECT snapshot FROM report_versions WHERE report_id=$1 AND school_id=$2", [entry.id, school])).rows[0].snapshot.assessments).toHaveLength(entry.count);
       }
+      // A mistakenly created 4–5 draft can be reset after transfer to a 5–6 group.
+      const extraStudent = (await client.query<{ id: string }>("INSERT INTO students(school_id,name) VALUES($1,'Murid Pindah') RETURNING id", [school])).rows[0].id;
+      const periods = await client.query<{ id: string; class_group_id: string }>("SELECT id,class_group_id FROM class_periods WHERE school_id=$1 AND academic_year_id=$2 AND class_group_id=ANY($3::uuid[])", [school, year, [students[1].group, students[2].group]]);
+      const fromPeriod = periods.rows.find((period) => period.class_group_id === students[1].group)!.id;
+      const toPeriod = periods.rows.find((period) => period.class_group_id === students[2].group)!.id;
+      await client.query("INSERT INTO teacher_class_assignments(school_id,class_period_id,teacher_user_id) VALUES($1,$2,$3)", [school, toPeriod, teacher]);
+      const oldEnrollment = (await client.query<{ id: string }>("INSERT INTO student_enrollments(school_id,student_id,academic_year_id,class_period_id,effective_start_on) VALUES($1,$2,$3,$4,CURRENT_DATE-1) RETURNING id", [school, extraStudent, year, fromPeriod])).rows[0].id;
+      const mistaken = await reports.draft(request, extraStudent, { semesterId: semester });
+      const oldWorkspace = (await workspace.workspace(request, mistaken.id))!;
+      const oldIndicator = oldWorkspace.areas[0].subAreas[0].indicators[0].id;
+      await reports.saveAssessment(request, mistaken.id, oldIndicator, { scaleOptionId });
+      await workspace.saveNarrative(request, mistaken.id, oldWorkspace.areas[0].id, { content: "Narasi lama" });
+      await client.query("INSERT INTO student_assessments(school_id,student_id,semester_id,indicator_id,scale_option_id,assessed_by) VALUES($1,$2,$3,$4,$5,$6)", [school, extraStudent, semester, otherIndicator, scaleOptionId, user]);
+      await client.query("INSERT INTO attendance_summaries(school_id,student_id,semester_id,sick_days) VALUES($1,$2,$3,2)", [school, extraStudent, semester]);
+      await client.query("INSERT INTO growth_records(school_id,student_id,semester_id,weight_kg) VALUES($1,$2,$3,15)", [school, extraStudent, semester]);
+      await client.query("UPDATE student_enrollments SET effective_end_on=CURRENT_DATE,status='TRANSFERRED' WHERE id=$1", [oldEnrollment]);
+      await client.query("INSERT INTO student_enrollments(school_id,student_id,academic_year_id,class_period_id,effective_start_on) VALUES($1,$2,$3,$4,CURRENT_DATE)", [school, extraStudent, year, toPeriod]);
+      const beforeReset = await reports.progress(request, semester);
+      expect(beforeReset.items.find((item: any) => item.id === extraStudent)).toMatchObject({ template_age_min: 4, current_age_min: 5, current_age_max: 6 });
+      await workspace.resetTemplate(teacherRequest, mistaken.id, { confirmed: true, expectedTemplateAge: 4, expectedCurrentAge: 5 });
+      const newWorkspace = (await workspace.workspace(teacherRequest, mistaken.id))!;
+      expect(newWorkspace.report.template_age_min).toBe(5);
+      expect(newWorkspace.areas.flatMap((area: any) => area.subAreas.flatMap((sub: any) => sub.indicators))).toHaveLength(86);
+      expect((await client.query("SELECT count(*)::int AS count FROM student_assessments WHERE school_id=$1 AND student_id=$2 AND semester_id=$3", [school, extraStudent, semester])).rows[0].count).toBe(0);
+      expect((await client.query("SELECT count(*)::int AS count FROM report_narratives WHERE school_id=$1 AND report_id=$2", [school, mistaken.id])).rows[0].count).toBe(0);
+      expect((await client.query("SELECT sick_days FROM attendance_summaries WHERE school_id=$1 AND student_id=$2 AND semester_id=$3", [school, extraStudent, semester])).rows[0].sick_days).toBe(2);
+      expect((await client.query("SELECT weight_kg::numeric AS weight FROM growth_records WHERE school_id=$1 AND student_id=$2 AND semester_id=$3", [school, extraStudent, semester])).rows[0].weight).toBe("15.00");
+      await expect(workspace.resetTemplate(request, created[1].id, { confirmed: true, expectedTemplateAge: 4, expectedCurrentAge: 5 })).rejects.toThrow("Hanya draf");
       await client.query("SELECT set_config('app.school_id',$1,true)", [otherSchool]);
       expect(await workspace.workspace({ auth: { schoolId: otherSchool, userId: user, role: "SCHOOL_ADMIN" } } as never, created[0].id)).toBeNull();
       await expect(reports.reviewSummary({ auth: { schoolId: otherSchool, userId: user, role: "SCHOOL_ADMIN" } } as never, created[0].id)).rejects.toThrow("Raport untuk ditinjau tidak ditemukan.");

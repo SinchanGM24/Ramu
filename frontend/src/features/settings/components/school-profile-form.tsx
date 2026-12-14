@@ -1,31 +1,14 @@
 import { Building2, ImageUp } from "lucide-react";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { SchoolZoneClock } from "./school-zone-clock";
 
-const indonesianZones: Record<string, string> = {
-	"Asia/Jakarta": "WIB",
-	"Asia/Makassar": "WITA",
-	"Asia/Jayapura": "WIT",
-};
-
-function timeZoneLabel(zone: string, at: Date | null) {
-	const abbreviation = indonesianZones[zone];
-	if (!at) return abbreviation ? `${zone} (${abbreviation})` : zone;
-	try {
-		const offset = new Intl.DateTimeFormat("en-US", {
-			timeZone: zone,
-			timeZoneName: "longOffset",
-		})
-			.formatToParts(at)
-			.find((part) => part.type === "timeZoneName")?.value;
-		const utcOffset = offset === "GMT" ? "UTC+00:00" : offset?.replace("GMT", "UTC");
-		return `${zone} (${[abbreviation, utcOffset].filter(Boolean).join(", ")})`;
-	} catch {
-		return zone;
-	}
-}
+const indonesianZones = [
+	{ value: "Asia/Jakarta", label: "WIB – Asia/Jakarta (UTC+07:00)" },
+	{ value: "Asia/Makassar", label: "WITA – Asia/Makassar (UTC+08:00)" },
+	{ value: "Asia/Jayapura", label: "WIT – Asia/Jayapura (UTC+09:00)" },
+];
 
 type SchoolProfileFormProps = {
 	address: string;
@@ -63,38 +46,11 @@ export function SchoolProfileForm({
 	onSubmit,
 }: SchoolProfileFormProps) {
 	const [deviceZone, setDeviceZone] = useState("");
-	const [supported, setSupported] = useState<string[]>([]);
-	const [offsetDate, setOffsetDate] = useState<Date | null>(null);
 	useEffect(() => {
 		setDeviceZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
-		setOffsetDate(new Date());
-		const timer = window.setInterval(() => setOffsetDate(new Date()), 60_000);
-		setSupported(
-			(
-				Intl as typeof Intl & { supportedValuesOf?: (key: "timeZone") => string[] }
-			).supportedValuesOf?.("timeZone") ?? [],
-		);
-		return () => window.clearInterval(timer);
 	}, []);
-	const timeZones = useMemo(
-		() =>
-			[
-				...new Set(
-					[
-						"Asia/Makassar",
-						"Asia/Jakarta",
-						"Asia/Jayapura",
-						"UTC",
-						timeZone,
-						deviceZone,
-						...supported,
-					].filter(Boolean),
-				),
-			]
-				.sort()
-				.map((zone) => ({ value: zone, label: timeZoneLabel(zone, offsetDate) })),
-		[timeZone, deviceZone, supported, offsetDate],
-	);
+	const hasLegacyZone = !indonesianZones.some((zone) => zone.value === timeZone);
+	const hasSupportedDeviceZone = indonesianZones.some((zone) => zone.value === deviceZone);
 	return (
 		<form
 			onSubmit={(event) => {
@@ -136,7 +92,12 @@ export function SchoolProfileForm({
 							onChange={(event) => onTimeZoneChange(event.target.value)}
 							className="mt-1.5 w-full rounded-xl border border-[#dfe3d9] bg-[#fffefa] px-3 py-3 font-normal text-[#17251b]"
 						>
-							{timeZones.map((zone) => (
+							{hasLegacyZone ? (
+								<option value={timeZone} disabled>
+									{timeZone} (zona tersimpan sebelumnya)
+								</option>
+							) : null}
+							{indonesianZones.map((zone) => (
 								<option key={zone.value} value={zone.value}>
 									{zone.label}
 								</option>
@@ -145,9 +106,15 @@ export function SchoolProfileForm({
 						<span className="mt-1 block text-xs font-normal text-[#68746a]">
 							Zona ini digunakan untuk waktu dan batas tanggal seluruh sekolah.
 						</span>
+						{hasLegacyZone ? (
+							<span className="mt-1 block text-xs font-normal text-amber-800">
+								Zona yang tersimpan tetap digunakan. Pilih WIB, WITA, atau WIT jika ingin
+								mengubahnya.
+							</span>
+						) : null}
 					</label>
 					<SchoolZoneClock timeZone={timeZone} />
-					{editable && deviceZone ? (
+					{editable && hasSupportedDeviceZone ? (
 						<button
 							type="button"
 							className="mt-2 text-sm text-brand-700 underline"

@@ -39,6 +39,7 @@ export function ReportProgressPage() {
 			<SemesterContextCard semester={progress.activeSemester.data} />
 			{progress.progress.data ? <ReportProgressSummary counts={progress.counts} /> : null}
 			<ReportProgressList
+				canAdjust={progress.canAdjust}
 				classes={progress.classes.data ?? []}
 				classGroupId={progress.classGroupId}
 				counts={progress.counts}
