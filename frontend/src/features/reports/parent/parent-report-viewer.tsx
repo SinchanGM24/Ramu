@@ -58,6 +58,11 @@ export function ParentReportViewer({ token }: { token: string }) {
 		<ParentReportContent
 			report={report}
 			error={error}
+			photoUrl={
+				!demo && report.student?.photo_storage_key
+					? `${API_URL}/api/parent/report-photo`
+					: undefined
+			}
 			logoUrl={
 				!demo && report.school?.logo_storage_key ? `${API_URL}/api/parent/report-logo` : undefined
 			}

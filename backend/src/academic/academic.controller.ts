@@ -23,19 +23,19 @@ const activeAcademicContextSchema = z.object({ semesterId: z.string().guid() });
 const classPeriodSchema = z.object({
   name: z.string().trim().min(2).max(100),
   academicYearId: z.string().guid(),
-  ageMin: z.number().int().min(0).max(18).nullable().optional(),
-  ageMax: z.number().int().min(0).max(18).nullable().optional(),
-}).refine((v) => (v.ageMin == null && v.ageMax == null) || (v.ageMin != null && v.ageMax != null && v.ageMin <= v.ageMax), "Rentang usia tidak valid.");
+  ageMin: z.number().int().min(3).max(5),
+  ageMax: z.number().int().min(4).max(6),
+}).refine((v) => v.ageMax === v.ageMin + 1, "Pilih kelompok usia 3–4, 4–5, atau 5–6 tahun.");
 const classGroupSchema = z.object({
   name: z.string().trim().min(2).max(100),
   isActive: z.boolean().optional(),
-  ageMin: z.number().int().min(0).max(18).nullable().optional(),
-  ageMax: z.number().int().min(0).max(18).nullable().optional(),
+  ageMin: z.number().int().min(3).max(5),
+  ageMax: z.number().int().min(4).max(6),
 });
 const classGroupUpdateSchema = classGroupSchema.partial().refine(
   (input) => input.name !== undefined || input.isActive !== undefined || input.ageMin !== undefined || input.ageMax !== undefined,
   "Pilih data yang ingin diubah.",
-).refine((v) => (v.ageMin === undefined && v.ageMax === undefined) || (v.ageMin === null && v.ageMax === null) || (v.ageMin != null && v.ageMax != null && v.ageMin <= v.ageMax), "Rentang usia tidak valid.");
+).refine((v) => (v.ageMin === undefined && v.ageMax === undefined) || (v.ageMin !== undefined && v.ageMax === v.ageMin + 1), "Pilih kelompok usia 3–4, 4–5, atau 5–6 tahun.");
 const enrollmentSchema = z.object({
   studentId: z.string().guid(),
   academicYearId: z.string().guid(),
@@ -293,7 +293,7 @@ export class AcademicController {
     @Body() body: unknown,
   ) {
     const actor = this.auth.require(request, ["SCHOOL_ADMIN"]);
-    const input = classGroupSchema.refine((v) => (v.ageMin == null && v.ageMax == null) || (v.ageMin != null && v.ageMax != null && v.ageMin <= v.ageMax), "Rentang usia tidak valid.").parse(body);
+    const input = classGroupSchema.refine((v) => v.ageMax === v.ageMin + 1, "Pilih kelompok usia 3–4, 4–5, atau 5–6 tahun.").parse(body);
     return this.db.transaction(async (c) => {
       const group = (
         await c.query(

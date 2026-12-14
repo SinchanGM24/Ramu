@@ -40,3 +40,47 @@ describe("StaffController password reset", () => {
     ).toBe(true);
   });
 });
+
+describe("StaffController removal", () => {
+  it("removes only the school's staff membership and revokes its access", async () => {
+    const queries: Array<{ sql: string; values: unknown[] }> = [];
+    const client = {
+      query: async (sql: string, values: unknown[]) => {
+        queries.push({ sql, values });
+        return { rows: sql.startsWith("DELETE FROM school_memberships") ? [{ role: "TEACHER" }] : [] };
+      },
+    };
+    const audit = { record: async () => undefined };
+    const controller = new StaffController(
+      { require: (_request: unknown, roles: string[]) => {
+        expect(roles).toEqual(["SCHOOL_ADMIN"]);
+        return { userId: "admin", schoolId: "school-a" };
+      } } as never,
+      { transaction: async (callback: (input: typeof client) => Promise<unknown>, schoolId: string) => {
+        expect(schoolId).toBe("school-a");
+        return callback(client);
+      } } as never,
+      audit as never,
+    );
+    await expect(controller.remove({} as never, "teacher")).resolves.toEqual({ ok: true });
+    expect(queries).toHaveLength(3);
+    expect(queries[0].sql).toContain("role IN ('TEACHER','PRINCIPAL')");
+    for (const query of queries) {
+      expect(query.sql).toContain("school_id=$2");
+      expect(query.values).toEqual(["teacher", "school-a"]);
+    }
+  });
+
+  it("does not revoke access when the membership is outside the school or protected", async () => {
+    const queries: string[] = [];
+    const controller = new StaffController(
+      { require: () => ({ userId: "admin", schoolId: "school-a" }) } as never,
+      { transaction: async (callback: (input: unknown) => Promise<unknown>) => callback({
+        query: async (sql: string) => { queries.push(sql); return { rows: [] }; },
+      }) } as never,
+      { record: async () => undefined } as never,
+    );
+    await expect(controller.remove({} as never, "other-user")).rejects.toThrow("Akun staf tidak ditemukan.");
+    expect(queries).toHaveLength(1);
+  });
+});

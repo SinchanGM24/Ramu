@@ -11,12 +11,14 @@ export function ParentReportContent({
 	onDownload,
 	showToolbar = true,
 	logoUrl,
+	photoUrl,
 }: {
 	error: string;
 	report: ParentReport;
 	onDownload: () => void;
 	showToolbar?: boolean;
 	logoUrl?: string;
+	photoUrl?: string;
 }) {
 	return (
 		<main className="min-h-screen bg-[#f8f5ed] print:bg-white">
@@ -32,7 +34,7 @@ export function ParentReportContent({
 				</p>
 			) : null}
 			<style>{REPORT_DOCUMENT_CSS}</style>
-			<div dangerouslySetInnerHTML={{ __html: renderReportDocument(report, logoUrl) }} />
+			<div dangerouslySetInnerHTML={{ __html: renderReportDocument(report, logoUrl, photoUrl) }} />
 		</main>
 	);
 }

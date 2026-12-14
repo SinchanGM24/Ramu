@@ -32,10 +32,17 @@ describe("class group changes", () => {
     expect(queries[1].values).toEqual(["group-1", "school-1", null, true, false, null, null]);
     await controller.updateClassGroup(actor("SCHOOL_ADMIN"), "group-1", { ageMin: 4, ageMax: 5 });
     expect(queries[2].values).toEqual(["group-1", "school-1", null, null, true, 4, 5]);
-    await controller.updateClassGroup(actor("SCHOOL_ADMIN"), "group-1", { ageMin: null, ageMax: null });
-    expect(queries[3].values).toEqual(["group-1", "school-1", null, null, true, null, null]);
+    await expect(controller.updateClassGroup(actor("SCHOOL_ADMIN"), "group-1", { ageMin: null, ageMax: null })).rejects.toThrow();
     await expect(controller.updateClassGroup(actor("SCHOOL_ADMIN"), "group-1", { ageMin: 5, ageMax: 4 })).rejects.toThrow();
     await expect(controller.updateClassGroup(actor("SCHOOL_ADMIN"), "group-1", { ageMin: 4 })).rejects.toThrow();
+  });
+
+  it("requires a supported age range when creating a group", async () => {
+    const db = { transaction: async (callback: (client: any) => unknown) => callback({ query: async () => ({ rows: [{ id: "group-1" }] }) }) };
+    const controller = new AcademicController(new AuthService({} as never), db as never, { record: async () => undefined } as never);
+    await expect(controller.createClassGroup(actor("SCHOOL_ADMIN"), { name: "Melati" })).rejects.toThrow();
+    await expect(controller.createClassGroup(actor("SCHOOL_ADMIN"), { name: "Melati", ageMin: 3, ageMax: 5 })).rejects.toThrow();
+    await expect(controller.createClassGroup(actor("SCHOOL_ADMIN"), { name: "Melati", ageMin: 3, ageMax: 4 })).resolves.toBeDefined();
   });
 
   it("rejects unauthorized, cross-school, empty, invalid, and duplicate changes", async () => {

@@ -61,6 +61,19 @@ describe.skipIf(process.env.DATABASE_TENANT_INTEGRATION_TEST !== "1")("report bo
       const pdfReply = { header: () => pdfReply, send: (value: Buffer) => value };
       expect(await parent.bookVersionPdf(parentRequest, version, pdfReply as never)).toEqual(Buffer.from("pdf-uji"));
 
+      await client.query("RESET ROLE");
+      await client.query("UPDATE schools SET tenant_status='SUSPENDED' WHERE id=$1", [school]);
+      await client.query("SET LOCAL ROLE ramu_app");
+      await expect(parent.book(parentRequest)).rejects.toBeInstanceOf(UnauthorizedException);
+      await expect(parent.bookVersion(parentRequest, version)).rejects.toThrow();
+      await expect(parent.bookVersionPdf(parentRequest, version, pdfReply as never)).rejects.toThrow();
+      await expect(parent.saveBookResponse(parentRequest, version, { content: "Pesan" })).rejects.toThrow();
+      await expect(parent.verifyBook({ studentNumber: "123", token: issued.token }, reply as never, { ip: "203.0.113.8" } as never)).rejects.toBeInstanceOf(UnauthorizedException);
+      await client.query("RESET ROLE");
+      await client.query("UPDATE schools SET tenant_status='ACTIVE' WHERE id=$1", [school]);
+      await client.query("SET LOCAL ROLE ramu_app");
+      expect(await parent.book(parentRequest)).toMatchObject({ studentName: "Murid Uji" });
+
       // A pre-migration hash-only token can be saved again without rotating it.
       await client.query("UPDATE student_report_books SET token_ciphertext=NULL WHERE school_id=$1 AND student_id=$2", [school, student]);
       expect(await access.bookAccess(staffRequest, report)).toMatchObject({ hasToken: true, token: null });

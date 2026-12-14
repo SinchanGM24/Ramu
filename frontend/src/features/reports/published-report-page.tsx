@@ -32,6 +32,7 @@ type Snapshot = {
 		group_terminology?: "KELAS" | "KELOMPOK";
 	};
 	student?: {
+		photo_storage_key?: string | null;
 		name?: string;
 		student_number?: string | null;
 		class_name?: string | null;
@@ -176,6 +177,13 @@ export function PublishedReportPage({
 							: ""}{" "}
 						· Tahun ajaran: {snapshot.semester?.academic_year_name || "-"}
 					</p>
+					{snapshot.student?.photo_storage_key ? (
+						<img
+							src={`${API_URL}/api/reports/${id}/published-photo`}
+							alt="Foto murid"
+							className="mx-auto my-3 h-32 w-24 object-cover"
+						/>
+					) : null}
 					<ReportGuardians guardians={snapshot.guardians} />
 				</header>
 				<ReportScaleLegend />

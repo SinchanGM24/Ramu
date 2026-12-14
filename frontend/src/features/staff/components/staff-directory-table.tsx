@@ -1,4 +1,4 @@
-import { Edit3, UsersRound } from "lucide-react";
+import { Edit3, Trash2, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { StaffMember } from "../types";
 
@@ -7,9 +7,11 @@ const roleName = (role: StaffMember["role"]) =>
 export function StaffDirectoryTable({
 	accounts,
 	onEdit,
+	onRemove,
 }: {
 	accounts?: StaffMember[];
 	onEdit: (staff: StaffMember) => void;
+	onRemove: (staff: StaffMember) => void;
 }) {
 	return (
 		<>
@@ -71,6 +73,13 @@ export function StaffDirectoryTable({
 										<Edit3 size={15} />
 										Edit
 									</Button>
+									<Button
+										variant="ghost"
+										className="min-h-9 px-3 text-red-700"
+										onClick={() => onRemove(account)}
+									>
+										<Trash2 size={15} /> Hapus
+									</Button>
 								</td>
 							</tr>
 						))}
@@ -117,6 +126,13 @@ export function StaffDirectoryTable({
 							<Button variant="ghost" className="min-h-9 px-3" onClick={() => onEdit(account)}>
 								<Edit3 size={15} />
 								Edit
+							</Button>
+							<Button
+								variant="ghost"
+								className="min-h-9 px-3 text-red-700"
+								onClick={() => onRemove(account)}
+							>
+								<Trash2 size={15} /> Hapus
 							</Button>
 						</div>
 					</article>

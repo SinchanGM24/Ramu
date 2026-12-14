@@ -123,6 +123,18 @@ export class ParentController {
     return reply.send(await this.pdf.readStoredImage(key));
   }
 
+  @Get("book/versions/:id/photo")
+  async bookVersionPhoto(@Req() request: FastifyRequest, @Param("id") id: string, @Res() reply: FastifyReply) {
+    const raw = request.cookies?.[bookSessionCookieName];
+    if (!raw) throw new UnauthorizedException("Sesi buku raport tidak berlaku.");
+    const result = await this.db.query<{ version: { snapshot?: { student?: { photo_storage_key?: string | null } } } | null }>(
+      "SELECT public.get_student_book_version($1,$2) AS version", [hash(raw), z.string().guid().parse(id)],
+    );
+    const key = result.rows[0]?.version?.snapshot?.student?.photo_storage_key;
+    if (!key) throw new NotFoundException("Foto murid tidak tersedia.");
+    return reply.header("Content-Type", "image/jpeg").header("Cache-Control", "private, no-store").send(await this.pdf.readStoredImage(key));
+  }
+
   @Post("verify")
   async verify(
     @Body() body: unknown,
@@ -219,5 +231,15 @@ export class ParentController {
     if (!key) throw new NotFoundException("Logo sekolah tidak tersedia.");
     reply.header("Content-Type", key.endsWith(".png") ? "image/png" : "image/jpeg");
     return reply.send(await this.pdf.readStoredImage(key));
+  }
+
+  @Get("report-photo")
+  async reportPhoto(@Req() request: FastifyRequest, @Res() reply: FastifyReply) {
+    const raw = request.cookies?.[sessionCookieName];
+    if (!raw) throw new UnauthorizedException("Sesi akses wali tidak valid atau telah berakhir");
+    const result = await this.db.query<{ report: { student?: { photo_storage_key?: string | null } } | null }>("SELECT get_parent_report($1) AS report", [raw]);
+    const key = result.rows[0]?.report?.student?.photo_storage_key;
+    if (!key) throw new NotFoundException("Foto murid tidak tersedia.");
+    return reply.header("Content-Type", "image/jpeg").header("Cache-Control", "private, no-store").send(await this.pdf.readStoredImage(key));
   }
 }

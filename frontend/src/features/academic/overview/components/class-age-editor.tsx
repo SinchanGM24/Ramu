@@ -12,8 +12,9 @@ export function ClassAgeEditor({
 	ageMin?: number | null;
 	ageMax?: number | null;
 }) {
-	const [min, setMin] = useState(ageMin?.toString() ?? "");
-	const [max, setMax] = useState(ageMax?.toString() ?? "");
+	const [age, setAge] = useState(
+		ageMin != null && ageMax === ageMin + 1 && [3, 4, 5].includes(ageMin) ? String(ageMin) : "",
+	);
 	const [error, setError] = useState("");
 	const [notice, setNotice] = useState("");
 	const client = useQueryClient();
@@ -22,8 +23,8 @@ export function ClassAgeEditor({
 			api(`/academic/class-groups/${groupId}`, {
 				method: "POST",
 				body: JSON.stringify({
-					ageMin: min === "" ? null : Number(min),
-					ageMax: max === "" ? null : Number(max),
+					ageMin: Number(age),
+					ageMax: Number(age) + 1,
 				}),
 			}),
 		onSuccess: () => {
@@ -38,53 +39,36 @@ export function ClassAgeEditor({
 		event.preventDefault();
 		setNotice("");
 		setError("");
-		if ((min === "") !== (max === "") || (min !== "" && Number(min) > Number(max))) {
-			setError("Isi kedua batas rentang usia dengan urutan yang sesuai.");
+		if (!["3", "4", "5"].includes(age)) {
+			setError("Pilih kategori usia.");
 			return;
 		}
 		update.mutate();
 	}
 	return (
 		<form onSubmit={submit} className="mt-4 rounded-xl border border-slate-200 p-3">
-			<p className="text-sm font-semibold">Rentang usia (opsional)</p>
-			<div className="mt-2 grid grid-cols-2 gap-3">
-				<label className="text-sm">
-					Usia minimum (tahun)
-					<input
-						value={min}
-						onChange={(e) => {
-							setMin(e.target.value);
-							setNotice("");
-							setError("");
-							update.reset();
-						}}
-						disabled={update.isPending}
-						type="number"
-						min="0"
-						max="18"
-						step="1"
-						className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2"
-					/>
-				</label>
-				<label className="text-sm">
-					Usia maksimum (tahun)
-					<input
-						value={max}
-						onChange={(e) => {
-							setMax(e.target.value);
-							setNotice("");
-							setError("");
-							update.reset();
-						}}
-						disabled={update.isPending}
-						type="number"
-						min="0"
-						max="18"
-						step="1"
-						className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2"
-					/>
-				</label>
-			</div>
+			<label className="block text-sm font-semibold">
+				Kategori usia
+				<select
+					required
+					value={age}
+					onChange={(event) => {
+						setAge(event.target.value);
+						setNotice("");
+						setError("");
+						update.reset();
+					}}
+					disabled={update.isPending}
+					className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2"
+				>
+					<option value="" disabled>
+						Pilih kategori usia
+					</option>
+					<option value="3">3–4 tahun</option>
+					<option value="4">4–5 tahun</option>
+					<option value="5">5–6 tahun</option>
+				</select>
+			</label>
 			{notice ? (
 				<p role="status" className="mt-2 text-sm text-emerald-700">
 					{notice}

@@ -85,9 +85,11 @@ export class DashboardController {
          JOIN indicators indicator ON indicator.id=assessment.indicator_id AND indicator.school_id=assessment.school_id
          JOIN sub_areas subarea ON subarea.id=indicator.sub_area_id AND subarea.school_id=assessment.school_id
          JOIN development_areas a ON a.id=subarea.development_area_id AND a.school_id=assessment.school_id
+         JOIN assessment_frameworks framework ON framework.id=a.framework_id AND framework.school_id=assessment.school_id
+         LEFT JOIN reports report ON report.student_id=assessment.student_id AND report.semester_id=assessment.semester_id AND report.school_id=assessment.school_id
          JOIN assessment_scale_options option ON option.id=assessment.scale_option_id AND option.school_id=assessment.school_id
-         WHERE assessment.school_id=$1 AND assessment.semester_id=$2
-         GROUP BY a.id,a.name,a.position,option.code,option.position ORDER BY a.position,option.position`,
+         WHERE assessment.school_id=$1 AND assessment.semester_id=$2 AND framework.name=CASE report.template_age_min WHEN 3 THEN 'DEFAULT_TK_REPORT_TEMPLATE_3_4_V1' WHEN 5 THEN 'DEFAULT_TK_REPORT_TEMPLATE_5_6_V1' ELSE 'DEFAULT_TK_REPORT_TEMPLATE' END
+         GROUP BY a.name,a.position,option.code,option.position ORDER BY a.position,option.position`,
         [actor.schoolId, semester.id],
       );
       return { semester: { name: semester.semester_name, year: semester.year_name }, classes: classes.rows, areas: areas.rows };

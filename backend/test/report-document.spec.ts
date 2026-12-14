@@ -2,6 +2,12 @@ import { describe, expect, it } from "vitest";
 import { renderReportDocument } from "../src/reports/report-document";
 
 describe("shared report document", () => {
+  it("renders the supplied report photo without inserting it when absent", () => {
+    expect(renderReportDocument({})).not.toContain('alt="Foto murid"');
+    const html = renderReportDocument({ student: { name: "Murid Uji" } }, undefined, "data:image/jpeg;base64,dGVzdA==");
+    expect(html).toContain('src="data:image/jpeg;base64,dGVzdA==" alt="Foto murid"');
+    expect(renderReportDocument({}, undefined, 'x" onerror="alert(1)')).not.toContain('onerror="alert(1)"');
+  });
   it("shows the optional group age range saved in the report snapshot", () => {
     const html = renderReportDocument({ student: { class_name: "Kelas Mawar", age_min: 4, age_max: 5 } });
     expect(html).toContain("<dt>Kelompok/Usia</dt><dd>Kelas Mawar / 4–5 tahun</dd>");

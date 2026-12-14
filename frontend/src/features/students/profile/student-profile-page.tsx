@@ -15,6 +15,7 @@ import { authSessionQueryOptions } from "@/features/auth/session";
 import { EnrollmentHistory } from "./components/enrollment-history";
 import { GuardiansSection } from "./components/guardians-section";
 import { StudentIdentityCard } from "./components/student-identity-card";
+import { StudentPhoto } from "./components/student-photo";
 import { StudentProfileForm } from "./components/student-profile-form";
 import type { StudentProfile } from "./types";
 
@@ -74,6 +75,7 @@ function StudentProfileContent({ id }: { id: string }) {
 			/>
 			{notice ? <ProfileNotice notice={notice} /> : null}
 			<StudentIdentityCard student={value} />
+			<StudentPhoto studentId={id} hasPhoto={Boolean(value.photo_storage_key)} canEdit={canEdit} />
 			<div className="space-y-6">
 				<StudentProfileForm
 					canEdit={canEdit}

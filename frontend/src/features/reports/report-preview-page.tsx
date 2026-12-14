@@ -9,7 +9,7 @@ import { LoadingState } from "@/components/shared/loading-state";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-header";
-import { api, ApiError } from "@/lib/api";
+import { api, API_URL, ApiError } from "@/lib/api";
 import { FormalAssessmentTable } from "./presentation/formal-assessment-table";
 import { ReportScaleLegend } from "./presentation/report-scale-legend";
 import { ReportGuardians } from "./presentation/report-guardians";
@@ -20,6 +20,7 @@ import { getReportReturnTarget } from "./utils/report-navigation";
 type Data = {
 	report: {
 		student_name: string;
+		student_has_photo?: boolean;
 		student_number?: string | null;
 		semester_name: string;
 		class_name?: string | null;
@@ -130,6 +131,13 @@ function ReportPreviewContent({ id }: { id: string }) {
 			</div>
 			<article className="mx-auto max-w-5xl bg-white p-5 shadow-soft print:max-w-none print:p-0 print:shadow-none sm:p-8">
 				<header className="border-b-2 border-slate-700 pb-4 text-center">
+					{data.report.student_has_photo ? (
+						<img
+							src={`${API_URL}/api/reports/${id}/photo`}
+							alt="Foto murid"
+							className="mx-auto mb-3 h-32 w-24 object-cover"
+						/>
+					) : null}
 					<h1 className="text-xl font-bold uppercase">Laporan Perkembangan Anak Didik</h1>
 					<p className="mt-2 text-sm">
 						Nama: <b>{data.report.student_name}</b> · Nomor induk:{" "}

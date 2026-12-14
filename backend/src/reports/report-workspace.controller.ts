@@ -12,7 +12,7 @@ import {
 } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
-import { DEFAULT_TK_TEMPLATE_NAME } from "../assessment/default-tk-template";
+import { templateNameForAge } from "../assessment/age-template";
 import { AuditService } from "../audit/audit.service";
 import { AuthService } from "../auth/auth.service";
 import { DatabaseService } from "../database/database.service";
@@ -42,17 +42,17 @@ export class ReportWorkspaceController {
     return this.db.transaction(async (client) => {
       const report = (
         await client.query(
-          `SELECT r.id,r.status,s.id AS student_id,s.name AS student_name,s.nickname,s.student_number,s.birth_date,s.birth_place,s.gender,s.religion,s.child_order,s.address,grouping.name AS class_name,sem.id AS semester_id,sem.name AS semester_name,ay.name AS academic_year_name
-        FROM reports r JOIN students s ON s.id=r.student_id LEFT JOIN student_enrollments enrollment ON enrollment.id=r.student_enrollment_id LEFT JOIN class_periods period ON period.id=enrollment.class_period_id LEFT JOIN class_groups grouping ON grouping.id=period.class_group_id JOIN semesters sem ON sem.id=r.semester_id JOIN academic_years ay ON ay.id=sem.academic_year_id WHERE r.id=$1`,
-          [id],
+          `SELECT r.id,r.status,r.template_age_min,s.id AS student_id,s.name AS student_name,s.nickname,s.student_number,s.birth_date,s.birth_place,s.gender,s.religion,s.child_order,s.address,grouping.name AS class_name,sem.id AS semester_id,sem.name AS semester_name,ay.name AS academic_year_name
+        FROM reports r JOIN students s ON s.id=r.student_id LEFT JOIN student_enrollments enrollment ON enrollment.id=r.student_enrollment_id LEFT JOIN class_periods period ON period.id=enrollment.class_period_id LEFT JOIN class_groups grouping ON grouping.id=period.class_group_id JOIN semesters sem ON sem.id=r.semester_id JOIN academic_years ay ON ay.id=sem.academic_year_id WHERE r.id=$1 AND r.school_id=$2`,
+          [id, actor.schoolId],
         )
       ).rows[0];
       if (!report) return null;
       await assertReportAccess(client, actor, id);
       const scales = (
         await client.query(
-          `SELECT o.id,o.code,o.label,o.position FROM assessment_scale_options o JOIN assessment_frameworks f ON f.scale_id=o.scale_id WHERE f.name=$1 AND f.is_active ORDER BY o.position`,
-          [DEFAULT_TK_TEMPLATE_NAME],
+          `SELECT o.id,o.code,o.label,o.position FROM assessment_scale_options o JOIN assessment_frameworks f ON f.scale_id=o.scale_id AND f.school_id=o.school_id WHERE f.name=$1 AND f.school_id=$2 AND f.is_active ORDER BY o.position`,
+          [templateNameForAge(report.template_age_min), actor.schoolId],
         )
       ).rows;
       const rows = (
@@ -62,8 +62,8 @@ export class ReportWorkspaceController {
         LEFT JOIN report_narratives rn ON rn.report_id=$1 AND rn.development_area_id=da.id
         LEFT JOIN student_assessments assessment ON assessment.indicator_id=i.id AND assessment.student_id=$2 AND assessment.semester_id=$3
         LEFT JOIN assessment_scale_options option ON option.id=assessment.scale_option_id
-        WHERE f.name=$4 AND f.is_active ORDER BY da.position,sa.position,i.position`,
-          [id, report.student_id, report.semester_id, DEFAULT_TK_TEMPLATE_NAME],
+        WHERE f.name=$4 AND f.school_id=$5 AND da.school_id=$5 AND sa.school_id=$5 AND i.school_id=$5 AND f.is_active ORDER BY da.position,sa.position,i.position`,
+          [id, report.student_id, report.semester_id, templateNameForAge(report.template_age_min), actor.schoolId],
         )
       ).rows;
       const latestGenerations = (
@@ -174,9 +174,9 @@ export class ReportWorkspaceController {
     const input = narrativeSchema.parse(body);
     return this.db.transaction(async (client) => {
       const report = (
-        await client.query<{ status: string }>(
-          "SELECT status FROM reports WHERE id=$1",
-          [id],
+        await client.query<{ status: string; template_age_min: number }>(
+          "SELECT status,template_age_min FROM reports WHERE id=$1 AND school_id=$2",
+          [id, actor.schoolId],
         )
       ).rows[0];
       if (!report) throw new NotFoundException("Raport tidak ditemukan");
@@ -186,8 +186,8 @@ export class ReportWorkspaceController {
           "Raport tidak dapat diubah pada status saat ini",
         );
       const validArea = await client.query(
-        `SELECT 1 FROM development_areas da JOIN assessment_frameworks f ON f.id=da.framework_id WHERE da.id=$1 AND f.name=$2 AND f.is_active`,
-        [areaId, DEFAULT_TK_TEMPLATE_NAME],
+        `SELECT 1 FROM development_areas da JOIN assessment_frameworks f ON f.id=da.framework_id AND f.school_id=da.school_id WHERE da.id=$1 AND f.name=$2 AND f.school_id=$3 AND f.is_active`,
+        [areaId, templateNameForAge(report.template_age_min), actor.schoolId],
       );
       if (!validArea.rowCount)
         throw new BadRequestException("Area perkembangan tidak valid");
@@ -246,9 +246,10 @@ export class ReportWorkspaceController {
           status: string;
           student_name: string;
           nickname: string | null;
+          template_age_min: number;
         }>(
-          `SELECT r.student_id,r.semester_id,r.status,s.name AS student_name,s.nickname FROM reports r JOIN students s ON s.id=r.student_id WHERE r.id=$1`,
-          [id],
+          `SELECT r.student_id,r.semester_id,r.status,r.template_age_min,s.name AS student_name,s.nickname FROM reports r JOIN students s ON s.id=r.student_id AND s.school_id=r.school_id WHERE r.id=$1 AND r.school_id=$2`,
+          [id, actor.schoolId],
         )
       ).rows[0];
       if (!report) throw new NotFoundException("Raport tidak ditemukan");
@@ -259,8 +260,8 @@ export class ReportWorkspaceController {
         );
       const area = (
         await client.query<{ name: string }>(
-          `SELECT da.name FROM development_areas da JOIN assessment_frameworks f ON f.id=da.framework_id WHERE da.id=$1 AND f.name=$2 AND f.is_active`,
-          [areaId, DEFAULT_TK_TEMPLATE_NAME],
+          `SELECT da.name FROM development_areas da JOIN assessment_frameworks f ON f.id=da.framework_id AND f.school_id=da.school_id WHERE da.id=$1 AND f.name=$2 AND f.school_id=$3 AND f.is_active`,
+          [areaId, templateNameForAge(report.template_age_min), actor.schoolId],
         )
       ).rows[0];
       if (!area) throw new BadRequestException("Area perkembangan tidak valid");
@@ -281,12 +282,13 @@ export class ReportWorkspaceController {
         LEFT JOIN student_assessments assessment ON assessment.indicator_id=i.id AND assessment.student_id=$1 AND assessment.semester_id=$2
         LEFT JOIN assessment_scale_options option ON option.id=assessment.scale_option_id
         LEFT JOIN indicator_narrative_metadata metadata ON metadata.indicator_id=i.id
-        WHERE da.id=$3 AND f.name=$4 AND f.is_active ORDER BY sa.position,i.position`,
+        WHERE da.id=$3 AND f.name=$4 AND f.school_id=$5 AND da.school_id=$5 AND sa.school_id=$5 AND i.school_id=$5 AND f.is_active ORDER BY sa.position,i.position`,
           [
             report.student_id,
             report.semester_id,
             areaId,
-            DEFAULT_TK_TEMPLATE_NAME,
+            templateNameForAge(report.template_age_min),
+            actor.schoolId,
           ],
         )
       ).rows;

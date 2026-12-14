@@ -115,6 +115,11 @@ export function ParentBookPage() {
 					report={report}
 					error={error}
 					onDownload={() => void download()}
+					photoUrl={
+						report.student?.photo_storage_key
+							? `${API_URL}/api/parent/book/versions/${selectedId}/photo`
+							: undefined
+					}
 					logoUrl={
 						report.school?.logo_storage_key
 							? `${API_URL}/api/parent/book/versions/${selectedId}/logo`

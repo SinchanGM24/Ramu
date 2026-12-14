@@ -20,6 +20,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { randomUUID } from "crypto";
 import { z } from "zod";
 import { DEFAULT_TK_TEMPLATE_NAME } from "../assessment/default-tk-template";
+import { ensureAgeTemplate, templateNameForAge } from "../assessment/age-template";
 import { assertTeacherActiveSemester } from "../academic/active-semester";
 import { AuthService, type AuthContext } from "../auth/auth.service";
 import { DatabaseService } from "../database/database.service";
@@ -140,27 +141,30 @@ export class ReportsController implements OnModuleInit {
       const result = (
         await client.query(
           `WITH framework_totals AS (
-              SELECT count(DISTINCT indicator.id)::int AS indicator_count,count(DISTINCT area.id)::int AS narrative_count
+              SELECT framework.name,count(DISTINCT indicator.id)::int AS indicator_count,count(DISTINCT area.id)::int AS narrative_count
               FROM assessment_frameworks framework
               JOIN development_areas area ON area.framework_id=framework.id AND area.school_id=framework.school_id
               JOIN sub_areas sub_area ON sub_area.development_area_id=area.id AND sub_area.school_id=framework.school_id
               JOIN indicators indicator ON indicator.sub_area_id=sub_area.id AND indicator.school_id=framework.school_id
-              WHERE framework.school_id=$4 AND framework.name=$3 AND framework.is_active
+              WHERE framework.school_id=$4 AND framework.name IN ($3,'DEFAULT_TK_REPORT_TEMPLATE_3_4_V1','DEFAULT_TK_REPORT_TEMPLATE_5_6_V1') AND framework.is_active
+              GROUP BY framework.name
             ), assessment_progress AS (
-              SELECT assessment.student_id,count(*)::int AS assessment_count
+              SELECT assessment.student_id,framework.name,count(*)::int AS assessment_count
               FROM student_assessments assessment
               JOIN indicators indicator ON indicator.id=assessment.indicator_id AND indicator.school_id=assessment.school_id
               JOIN sub_areas sub_area ON sub_area.id=indicator.sub_area_id AND sub_area.school_id=assessment.school_id
               JOIN development_areas area ON area.id=sub_area.development_area_id AND area.school_id=assessment.school_id
               JOIN assessment_frameworks framework ON framework.id=area.framework_id AND framework.school_id=assessment.school_id
-              WHERE assessment.school_id=$4 AND assessment.semester_id=$1 AND framework.name=$3 AND framework.is_active
-              GROUP BY assessment.student_id
+              WHERE assessment.school_id=$4 AND assessment.semester_id=$1 AND framework.name IN ($3,'DEFAULT_TK_REPORT_TEMPLATE_3_4_V1','DEFAULT_TK_REPORT_TEMPLATE_5_6_V1') AND framework.is_active
+              GROUP BY assessment.student_id,framework.name
             ), narrative_progress AS (
               SELECT narrative.report_id,count(*)::int AS narrative_count
               FROM report_narratives narrative
               JOIN development_areas area ON area.id=narrative.development_area_id AND area.school_id=narrative.school_id
               JOIN assessment_frameworks framework ON framework.id=area.framework_id AND framework.school_id=narrative.school_id
-              WHERE narrative.school_id=$4 AND framework.name=$3 AND framework.is_active AND btrim(narrative.content)<>''
+              JOIN reports narrative_report ON narrative_report.id=narrative.report_id AND narrative_report.school_id=narrative.school_id
+              WHERE narrative.school_id=$4 AND framework.name IN ($3,'DEFAULT_TK_REPORT_TEMPLATE_3_4_V1','DEFAULT_TK_REPORT_TEMPLATE_5_6_V1') AND framework.is_active AND btrim(narrative.content)<>''
+                AND framework.name=CASE narrative_report.template_age_min WHEN 3 THEN 'DEFAULT_TK_REPORT_TEMPLATE_3_4_V1' WHEN 5 THEN 'DEFAULT_TK_REPORT_TEMPLATE_5_6_V1' ELSE $3 END
               GROUP BY narrative.report_id
             ), progress_rows AS (
             SELECT student.id,student.name,grouping.name AS class_name,report.id AS report_id,report.status,
@@ -195,10 +199,10 @@ export class ReportsController implements OnModuleInit {
             LEFT JOIN class_groups grouping ON grouping.id=period.class_group_id AND grouping.school_id=period.school_id
             JOIN semesters semester ON semester.id=$1 AND semester.school_id=enrollment.school_id
             LEFT JOIN reports report ON report.student_id=student.id AND report.semester_id=$1 AND report.school_id=enrollment.school_id
-            LEFT JOIN assessment_progress ON assessment_progress.student_id=student.id
+            LEFT JOIN framework_totals ON framework_totals.name=CASE report.template_age_min WHEN 3 THEN 'DEFAULT_TK_REPORT_TEMPLATE_3_4_V1' WHEN 5 THEN 'DEFAULT_TK_REPORT_TEMPLATE_5_6_V1' ELSE $3 END
+            LEFT JOIN assessment_progress ON assessment_progress.student_id=student.id AND assessment_progress.name=framework_totals.name
             LEFT JOIN narrative_progress ON narrative_progress.report_id=report.id
             LEFT JOIN attendance_summaries attendance ON attendance.student_id=student.id AND attendance.semester_id=$1 AND attendance.school_id=enrollment.school_id
-            CROSS JOIN framework_totals
             WHERE enrollment.school_id=$4 AND enrollment.academic_year_id=semester.academic_year_id AND enrollment.effective_start_on<=CURRENT_DATE AND (enrollment.effective_end_on IS NULL OR enrollment.effective_end_on>CURRENT_DATE) AND student.lifecycle_status='ACTIVE'
               AND ($10::uuid IS NULL OR period.class_group_id=$10)
               AND ($2::uuid IS NULL OR EXISTS (
@@ -320,7 +324,7 @@ export class ReportsController implements OnModuleInit {
     const actor = this.auth.require(request, ["SCHOOL_ADMIN", "PRINCIPAL"]);
     return this.db.transaction(async (client) => {
       const report = (await client.query(
-        "SELECT student_id,semester_id FROM reports WHERE id=$1 AND school_id=$2 AND status IN ('SUBMITTED','IN_REVIEW')",
+        "SELECT student_id,semester_id,template_age_min FROM reports WHERE id=$1 AND school_id=$2 AND status IN ('SUBMITTED','IN_REVIEW')",
         [id, actor.schoolId],
       )).rows[0];
       if (!report) throw new NotFoundException("Raport untuk ditinjau tidak ditemukan.");
@@ -339,7 +343,7 @@ export class ReportsController implements OnModuleInit {
         LEFT JOIN assessment_scale_options opt ON opt.id=assessment.scale_option_id AND opt.school_id=$1
         WHERE da.school_id=$1 AND f.name=$4 AND f.is_active
         GROUP BY da.id,da.name,da.position ORDER BY da.position`,
-        [...values, DEFAULT_TK_TEMPLATE_NAME],
+        [...values, templateNameForAge(report.template_age_min)],
       )).rows;
       const growth = (await client.query(
         "SELECT weight_kg,height_cm,head_circumference_cm FROM growth_records WHERE school_id=$1 AND student_id=$2 AND semester_id=$3", values,
@@ -386,7 +390,7 @@ export class ReportsController implements OnModuleInit {
       await assertTeacherActiveSemester(client, actor, input.semesterId);
       const enrollment = (
         await client.query(
-          `SELECT enrollment.id FROM student_enrollments enrollment JOIN students student ON student.id=enrollment.student_id JOIN semesters semester ON semester.id=$2 LEFT JOIN teacher_class_assignments assignment ON assignment.class_period_id=enrollment.class_period_id AND assignment.ended_at IS NULL WHERE enrollment.student_id=$1 AND enrollment.academic_year_id=semester.academic_year_id AND enrollment.effective_start_on <= CURRENT_DATE AND (enrollment.effective_end_on IS NULL OR enrollment.effective_end_on > CURRENT_DATE) AND student.lifecycle_status='ACTIVE' AND ($3::uuid IS NULL OR assignment.teacher_user_id=$3)`,
+          `SELECT enrollment.id,grouping.age_min,grouping.age_max FROM student_enrollments enrollment JOIN students student ON student.id=enrollment.student_id JOIN semesters semester ON semester.id=$2 LEFT JOIN class_periods period ON period.id=enrollment.class_period_id AND period.school_id=enrollment.school_id LEFT JOIN class_groups grouping ON grouping.id=period.class_group_id AND grouping.school_id=enrollment.school_id LEFT JOIN teacher_class_assignments assignment ON assignment.class_period_id=enrollment.class_period_id AND assignment.ended_at IS NULL WHERE enrollment.student_id=$1 AND enrollment.academic_year_id=semester.academic_year_id AND enrollment.effective_start_on <= CURRENT_DATE AND (enrollment.effective_end_on IS NULL OR enrollment.effective_end_on > CURRENT_DATE) AND student.lifecycle_status='ACTIVE' AND ($3::uuid IS NULL OR assignment.teacher_user_id=$3)`,
           [
             studentId,
             input.semesterId,
@@ -398,9 +402,14 @@ export class ReportsController implements OnModuleInit {
         throw new BadRequestException(
           "Murid tidak berada pada kelas yang dapat dikelola.",
         );
+      const existing = await client.query<{ template_age_min: number }>("SELECT template_age_min FROM reports WHERE school_id=$1 AND student_id=$2 AND semester_id=$3", [actor.schoolId, studentId, input.semesterId]);
+      const age = existing.rows[0]?.template_age_min ?? enrollment.age_min;
+      if (!existing.rows[0] && (![3, 4, 5].includes(age) || enrollment.age_max !== age + 1))
+        throw new BadRequestException("Pilih kategori usia kelompok sebelum membuat raport.");
+      await ensureAgeTemplate(client, actor.schoolId, age);
       const result = await client.query(
-        "INSERT INTO reports(school_id,student_id,semester_id,student_enrollment_id) VALUES($1,$2,$3,$4) ON CONFLICT(student_id,semester_id) DO UPDATE SET student_enrollment_id=CASE WHEN reports.status IN ('DRAFT','REVISION_REQUIRED') THEN EXCLUDED.student_enrollment_id ELSE reports.student_enrollment_id END,updated_at=now() RETURNING *",
-        [actor.schoolId, studentId, input.semesterId, enrollment.id],
+        "INSERT INTO reports(school_id,student_id,semester_id,student_enrollment_id,template_age_min,template_age_max) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(student_id,semester_id) DO UPDATE SET student_enrollment_id=CASE WHEN reports.status IN ('DRAFT','REVISION_REQUIRED') THEN EXCLUDED.student_enrollment_id ELSE reports.student_enrollment_id END,updated_at=now() RETURNING *",
+        [actor.schoolId, studentId, input.semesterId, enrollment.id, age, age + 1],
       );
       await this.audit.record(
         {
@@ -431,8 +440,10 @@ export class ReportsController implements OnModuleInit {
           student_id: string;
           semester_id: string;
           status: string;
-        }>("SELECT student_id,semester_id,status FROM reports WHERE id=$1", [
+          template_age_min: number;
+        }>("SELECT student_id,semester_id,status,template_age_min FROM reports WHERE id=$1 AND school_id=$2", [
           id,
+          actor.schoolId,
         ])
       ).rows[0];
       if (!report) throw new NotFoundException("Raport tidak ditemukan");
@@ -442,8 +453,8 @@ export class ReportsController implements OnModuleInit {
           "Raport tidak dapat diubah pada status saat ini",
         );
       const valid = await client.query(
-        `SELECT 1 FROM indicators i JOIN sub_areas sa ON sa.id=i.sub_area_id JOIN development_areas da ON da.id=sa.development_area_id JOIN assessment_frameworks f ON f.id=da.framework_id JOIN assessment_scale_options o ON o.scale_id=f.scale_id WHERE i.id=$1 AND o.id=$2 AND f.name=$3 AND f.is_active`,
-        [indicatorId, input.scaleOptionId, DEFAULT_TK_TEMPLATE_NAME],
+        `SELECT 1 FROM indicators i JOIN sub_areas sa ON sa.id=i.sub_area_id AND sa.school_id=i.school_id JOIN development_areas da ON da.id=sa.development_area_id AND da.school_id=i.school_id JOIN assessment_frameworks f ON f.id=da.framework_id AND f.school_id=i.school_id JOIN assessment_scale_options o ON o.scale_id=f.scale_id AND o.school_id=i.school_id WHERE i.id=$1 AND o.id=$2 AND f.name=$3 AND i.school_id=$4 AND f.is_active`,
+        [indicatorId, input.scaleOptionId, templateNameForAge(report.template_age_min), actor.schoolId],
       );
       if (!valid.rowCount)
         throw new BadRequestException("Indikator atau skala tidak valid");
@@ -594,7 +605,7 @@ export class ReportsController implements OnModuleInit {
     const preparation = await this.db.transaction(async (client) => {
       const report = (
         await client.query<any>(
-          `SELECT r.*,school.name AS school_name,school.address AS school_address,school.logo_storage_key AS school_logo_storage_key,school.group_terminology,s.name AS student_name,s.nickname,s.student_number,s.birth_date,s.birth_place,s.gender,s.religion,s.child_order,s.address,grouping.name AS class_name,grouping.age_min,grouping.age_max,sem.name AS semester_name,ay.name AS academic_year_name FROM reports r JOIN schools school ON school.id=r.school_id JOIN students s ON s.id=r.student_id LEFT JOIN student_enrollments enrollment ON enrollment.id=r.student_enrollment_id LEFT JOIN class_periods period ON period.id=enrollment.class_period_id LEFT JOIN class_groups grouping ON grouping.id=period.class_group_id JOIN semesters sem ON sem.id=r.semester_id JOIN academic_years ay ON ay.id=sem.academic_year_id WHERE r.id=$1 AND r.school_id=$2 FOR UPDATE OF r`,
+          `SELECT r.*,school.name AS school_name,school.address AS school_address,school.logo_storage_key AS school_logo_storage_key,school.group_terminology,s.photo_storage_key,s.name AS student_name,s.nickname,s.student_number,s.birth_date,s.birth_place,s.gender,s.religion,s.child_order,s.address,grouping.name AS class_name,r.template_age_min AS age_min,r.template_age_max AS age_max,sem.name AS semester_name,ay.name AS academic_year_name FROM reports r JOIN schools school ON school.id=r.school_id JOIN students s ON s.id=r.student_id LEFT JOIN student_enrollments enrollment ON enrollment.id=r.student_enrollment_id LEFT JOIN class_periods period ON period.id=enrollment.class_period_id LEFT JOIN class_groups grouping ON grouping.id=period.class_group_id JOIN semesters sem ON sem.id=r.semester_id JOIN academic_years ay ON ay.id=sem.academic_year_id WHERE r.id=$1 AND r.school_id=$2 FOR UPDATE OF r`,
           [id, actor.schoolId],
         )
       ).rows[0];
@@ -625,14 +636,14 @@ export class ReportsController implements OnModuleInit {
         throw new BadRequestException(completenessError(completeness));
       const assessmentRows = (
         await client.query<any>(
-          `SELECT da.name AS area_name,da.position AS area_position,sa.name AS sub_area_name,sa.position AS sub_area_position,i.description,i.position,opt.code FROM student_assessments assessment JOIN indicators i ON i.id=assessment.indicator_id JOIN sub_areas sa ON sa.id=i.sub_area_id JOIN development_areas da ON da.id=sa.development_area_id JOIN assessment_frameworks f ON f.id=da.framework_id JOIN assessment_scale_options opt ON opt.id=assessment.scale_option_id WHERE assessment.student_id=$1 AND assessment.semester_id=$2 AND f.name=$3 AND f.is_active ORDER BY da.position,sa.position,i.position`,
-          [report.student_id, report.semester_id, DEFAULT_TK_TEMPLATE_NAME],
+          `SELECT da.name AS area_name,da.position AS area_position,sa.name AS sub_area_name,sa.position AS sub_area_position,i.description,i.position,opt.code FROM student_assessments assessment JOIN indicators i ON i.id=assessment.indicator_id JOIN sub_areas sa ON sa.id=i.sub_area_id JOIN development_areas da ON da.id=sa.development_area_id JOIN assessment_frameworks f ON f.id=da.framework_id JOIN assessment_scale_options opt ON opt.id=assessment.scale_option_id WHERE assessment.student_id=$1 AND assessment.semester_id=$2 AND f.name=$3 AND assessment.school_id=$4 AND f.school_id=$4 AND f.is_active ORDER BY da.position,sa.position,i.position`,
+          [report.student_id, report.semester_id, templateNameForAge(report.template_age_min), actor.schoolId],
         )
       ).rows;
       const narratives = (
         await client.query<any>(
-          `SELECT da.name,rn.content FROM report_narratives rn JOIN development_areas da ON da.id=rn.development_area_id JOIN assessment_frameworks f ON f.id=da.framework_id WHERE rn.report_id=$1 AND f.name=$2 AND f.is_active ORDER BY da.position`,
-          [id, DEFAULT_TK_TEMPLATE_NAME],
+          `SELECT da.name,rn.content FROM report_narratives rn JOIN development_areas da ON da.id=rn.development_area_id JOIN assessment_frameworks f ON f.id=da.framework_id WHERE rn.report_id=$1 AND f.name=$2 AND rn.school_id=$3 AND f.school_id=$3 AND f.is_active ORDER BY da.position`,
+          [id, templateNameForAge(report.template_age_min), actor.schoolId],
         )
       ).rows;
       const growth =
@@ -676,7 +687,7 @@ export class ReportsController implements OnModuleInit {
              WHERE narrative.school_id=$1 AND narrative.report_id=$4 AND framework.name=$5 AND framework.is_active
            ) contributors ON contributors.user_id=teacher.id
            ORDER BY teacher.name,teacher.id`,
-          [actor.schoolId, report.student_id, report.semester_id, id, DEFAULT_TK_TEMPLATE_NAME],
+          [actor.schoolId, report.student_id, report.semester_id, id, templateNameForAge(report.template_age_min)],
         )
       ).rows;
       const extracurricular = (
@@ -700,6 +711,7 @@ export class ReportsController implements OnModuleInit {
           group_terminology: report.group_terminology ?? "KELOMPOK",
         },
         student: {
+          photo_storage_key: report.photo_storage_key,
           name: report.student_name,
           nickname: report.nickname,
           student_number: report.student_number,
@@ -910,6 +922,34 @@ export class ReportsController implements OnModuleInit {
       .send(body);
   }
 
+  @Get(":id/photo")
+  async reportPhoto(@Req() request: FastifyRequest, @Param("id") id: string, @Res() reply: FastifyReply) {
+    const actor = this.auth.require(request, ["SCHOOL_ADMIN", "PRINCIPAL", "TEACHER"]);
+    const key = await this.db.transaction(async (client) => {
+      await assertReportAccess(client, actor, id);
+      const row = (await client.query<{ photo_storage_key: string | null }>(
+        "SELECT student.photo_storage_key FROM reports report JOIN students student ON student.id=report.student_id AND student.school_id=report.school_id WHERE report.id=$1 AND report.school_id=$2", [id, actor.schoolId],
+      )).rows[0];
+      return row?.photo_storage_key;
+    }, actor.schoolId);
+    if (!key) throw new NotFoundException("Foto murid tidak tersedia.");
+    return reply.header("Content-Type", "image/jpeg").header("Cache-Control", "private, no-store").send(await this.pdf.readStoredImage(key));
+  }
+
+  @Get(":id/published-photo")
+  async publishedPhoto(@Req() request: FastifyRequest, @Param("id") id: string, @Res() reply: FastifyReply) {
+    const actor = this.auth.require(request, ["SCHOOL_ADMIN", "PRINCIPAL", "TEACHER"]);
+    const key = await this.db.transaction(async (client) => {
+      await assertReportAccess(client, actor, id);
+      const row = (await client.query<{ snapshot: { student?: { photo_storage_key?: string } } }>(
+        "SELECT version.snapshot FROM report_versions version WHERE version.report_id=$1 AND version.school_id=$2 ORDER BY version.version_number DESC LIMIT 1", [id, actor.schoolId],
+      )).rows[0];
+      return row?.snapshot?.student?.photo_storage_key;
+    }, actor.schoolId);
+    if (!key) throw new NotFoundException("Foto murid tidak tersedia pada versi raport ini.");
+    return reply.header("Content-Type", "image/jpeg").header("Cache-Control", "private, no-store").send(await this.pdf.readStoredImage(key));
+  }
+
   @Get(":id/editor")
   async editor(@Req() request: FastifyRequest, @Param("id") id: string) {
     const actor = this.auth.require(request, [
@@ -920,7 +960,7 @@ export class ReportsController implements OnModuleInit {
     return this.db.transaction(async (client) => {
       const report = (
         await client.query(
-          "SELECT r.*,school.name AS school_name,school.address AS school_address,school.logo_storage_key IS NOT NULL AS school_has_logo,school.group_terminology,s.name AS student_name,s.student_number,grouping.name AS class_name,grouping.age_min,grouping.age_max,sem.name AS semester_name,(SELECT log.metadata->>'note' FROM audit_logs log WHERE log.school_id=r.school_id AND log.entity_type='report' AND log.entity_id=r.id AND log.action='report.revision' ORDER BY log.created_at DESC LIMIT 1) AS revision_note FROM reports r JOIN schools school ON school.id=r.school_id JOIN students s ON s.id=r.student_id LEFT JOIN student_enrollments enrollment ON enrollment.id=r.student_enrollment_id LEFT JOIN class_periods period ON period.id=enrollment.class_period_id LEFT JOIN class_groups grouping ON grouping.id=period.class_group_id JOIN semesters sem ON sem.id=r.semester_id WHERE r.id=$1 AND r.school_id=$2",
+          "SELECT r.*,school.name AS school_name,school.address AS school_address,school.logo_storage_key IS NOT NULL AS school_has_logo,school.group_terminology,s.photo_storage_key IS NOT NULL AS student_has_photo,s.name AS student_name,s.student_number,grouping.name AS class_name,r.template_age_min AS age_min,r.template_age_max AS age_max,sem.name AS semester_name,(SELECT log.metadata->>'note' FROM audit_logs log WHERE log.school_id=r.school_id AND log.entity_type='report' AND log.entity_id=r.id AND log.action='report.revision' ORDER BY log.created_at DESC LIMIT 1) AS revision_note FROM reports r JOIN schools school ON school.id=r.school_id JOIN students s ON s.id=r.student_id LEFT JOIN student_enrollments enrollment ON enrollment.id=r.student_enrollment_id LEFT JOIN class_periods period ON period.id=enrollment.class_period_id LEFT JOIN class_groups grouping ON grouping.id=period.class_group_id JOIN semesters sem ON sem.id=r.semester_id WHERE r.id=$1 AND r.school_id=$2",
           [id, actor.schoolId],
         )
       ).rows[0];
@@ -928,14 +968,14 @@ export class ReportsController implements OnModuleInit {
       await assertReportAccess(client, actor, id);
       const areas = (
         await client.query(
-          `SELECT da.id,da.name,count(i.id)::int AS indicator_count,count(assessment.id)::int AS assessed_count,n.content AS narrative FROM development_areas da JOIN assessment_frameworks f ON f.id=da.framework_id JOIN sub_areas sub ON sub.development_area_id=da.id JOIN indicators i ON i.sub_area_id=sub.id LEFT JOIN student_assessments assessment ON assessment.indicator_id=i.id AND assessment.student_id=$1 AND assessment.semester_id=$2 LEFT JOIN report_narratives n ON n.report_id=$3 AND n.development_area_id=da.id WHERE f.name=$4 AND f.is_active GROUP BY da.id,da.name,n.content,da.position ORDER BY da.position`,
-          [report.student_id, report.semester_id, id, DEFAULT_TK_TEMPLATE_NAME],
+          `SELECT da.id,da.name,count(i.id)::int AS indicator_count,count(assessment.id)::int AS assessed_count,n.content AS narrative FROM development_areas da JOIN assessment_frameworks f ON f.id=da.framework_id JOIN sub_areas sub ON sub.development_area_id=da.id JOIN indicators i ON i.sub_area_id=sub.id LEFT JOIN student_assessments assessment ON assessment.indicator_id=i.id AND assessment.student_id=$1 AND assessment.semester_id=$2 LEFT JOIN report_narratives n ON n.report_id=$3 AND n.development_area_id=da.id WHERE f.name=$4 AND f.school_id=$5 AND da.school_id=$5 AND f.is_active GROUP BY da.id,da.name,n.content,da.position ORDER BY da.position`,
+          [report.student_id, report.semester_id, id, templateNameForAge(report.template_age_min), actor.schoolId],
         )
       ).rows;
       const assessments = (
         await client.query(
-          `SELECT da.id AS area_id,sub.name AS sub_area_name,i.description,opt.code AS scale_code FROM indicators i JOIN sub_areas sub ON sub.id=i.sub_area_id JOIN development_areas da ON da.id=sub.development_area_id JOIN assessment_frameworks f ON f.id=da.framework_id LEFT JOIN student_assessments sa ON sa.indicator_id=i.id AND sa.student_id=$1 AND sa.semester_id=$2 LEFT JOIN assessment_scale_options opt ON opt.id=sa.scale_option_id WHERE f.name=$3 AND f.is_active ORDER BY da.position,sub.position,i.position`,
-          [report.student_id, report.semester_id, DEFAULT_TK_TEMPLATE_NAME],
+          `SELECT da.id AS area_id,sub.name AS sub_area_name,i.description,opt.code AS scale_code FROM indicators i JOIN sub_areas sub ON sub.id=i.sub_area_id JOIN development_areas da ON da.id=sub.development_area_id JOIN assessment_frameworks f ON f.id=da.framework_id LEFT JOIN student_assessments sa ON sa.indicator_id=i.id AND sa.student_id=$1 AND sa.semester_id=$2 LEFT JOIN assessment_scale_options opt ON opt.id=sa.scale_option_id WHERE f.name=$3 AND f.school_id=$4 AND i.school_id=$4 AND f.is_active ORDER BY da.position,sub.position,i.position`,
+          [report.student_id, report.semester_id, templateNameForAge(report.template_age_min), actor.schoolId],
         )
       ).rows;
       const growth =
@@ -1004,7 +1044,7 @@ export class ReportsController implements OnModuleInit {
         throw new ConflictException("Raport terbit tidak dapat diubah");
       const saved = (
         await client.query(
-          "INSERT INTO report_narratives(school_id,report_id,development_area_id,content,updated_by) SELECT $1,$2,$3,$4,$5 WHERE EXISTS(SELECT 1 FROM development_areas WHERE id=$3) ON CONFLICT(report_id,development_area_id) DO UPDATE SET content=EXCLUDED.content,updated_by=EXCLUDED.updated_by,updated_at=now() RETURNING *",
+          "INSERT INTO report_narratives(school_id,report_id,development_area_id,content,updated_by) SELECT $1,$2,$3,$4,$5 WHERE EXISTS(SELECT 1 FROM development_areas a JOIN assessment_frameworks f ON f.id=a.framework_id AND f.school_id=a.school_id JOIN reports r ON r.id=$2 AND r.school_id=a.school_id WHERE a.id=$3 AND a.school_id=$1 AND f.name=CASE r.template_age_min WHEN 3 THEN 'DEFAULT_TK_REPORT_TEMPLATE_3_4_V1' WHEN 5 THEN 'DEFAULT_TK_REPORT_TEMPLATE_5_6_V1' ELSE 'DEFAULT_TK_REPORT_TEMPLATE' END) ON CONFLICT(report_id,development_area_id) DO UPDATE SET content=EXCLUDED.content,updated_by=EXCLUDED.updated_by,updated_at=now() RETURNING *",
           [actor.schoolId, id, areaId, input.content, actor.userId],
         )
       ).rows[0];

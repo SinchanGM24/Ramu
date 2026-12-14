@@ -2,6 +2,7 @@ import {
   Body,
   ConflictException,
   Controller,
+  Delete,
   Get,
   NotFoundException,
   Param,
@@ -169,6 +170,40 @@ export class StaffController {
             isActive: input.isActive,
             passwordReset: Boolean(input.password),
           },
+        },
+        c,
+      );
+      return { ok: true };
+    }, actor.schoolId);
+  }
+  @Delete(":userId") async remove(
+    @Req() request: FastifyRequest,
+    @Param("userId") userId: string,
+  ) {
+    const actor = this.auth.require(request, ["SCHOOL_ADMIN"]);
+    return this.db.transaction(async (c) => {
+      const member = await c.query(
+        "DELETE FROM school_memberships WHERE user_id=$1 AND school_id=$2 AND role IN ('TEACHER','PRINCIPAL') RETURNING role",
+        [userId, actor.schoolId],
+      );
+      if (!member.rows[0])
+        throw new NotFoundException("Akun staf tidak ditemukan.");
+      await c.query(
+        "UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND school_id=$2 AND revoked_at IS NULL",
+        [userId, actor.schoolId],
+      );
+      await c.query(
+        "UPDATE teacher_class_assignments SET ended_at=now() WHERE teacher_user_id=$1 AND school_id=$2 AND ended_at IS NULL",
+        [userId, actor.schoolId],
+      );
+      await this.audit.record(
+        {
+          schoolId: actor.schoolId,
+          actorUserId: actor.userId,
+          action: "staff.removed",
+          entityType: "user",
+          entityId: userId,
+          metadata: { role: member.rows[0].role },
         },
         c,
       );

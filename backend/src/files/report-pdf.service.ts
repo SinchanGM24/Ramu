@@ -28,6 +28,7 @@ type Snapshot = {
   };
   report?: { id?: string };
   student?: {
+    photo_storage_key?: string | null;
     name?: string;
     student_number?: string | null;
     class_name?: string | null;
@@ -113,10 +114,13 @@ export class ReportPdfService {
     const logoKey = input.snapshot.school?.logo_storage_key;
     const logo = logoKey ? await this.readStoredImage(logoKey) : undefined;
     const logoDataUrl = logo ? `data:${logoKey?.endsWith(".png") ? "image/png" : "image/jpeg"};base64,${logo.toString("base64")}` : undefined;
+    const photoKey = input.snapshot.student?.photo_storage_key;
+    const photo = photoKey ? await this.readStoredImage(photoKey) : undefined;
+    const photoDataUrl = photo ? `data:image/jpeg;base64,${photo.toString("base64")}` : undefined;
     const body = await this.measure(
       "report_pdf.rendered",
       () =>
-        renderReportPdf({ ...input.snapshot, extracurricular, portfolio }, logoDataUrl),
+        renderReportPdf({ ...input.snapshot, extracurricular, portfolio }, logoDataUrl, photoDataUrl),
       { report: true },
     );
 
@@ -191,6 +195,15 @@ export class ReportPdfService {
         ),
       { bytes: input.body.length },
     );
+    return key;
+  }
+
+  async storeStudentPhoto(input: { schoolId: string; studentId: string; body: Buffer }) {
+    const key = `schools/${input.schoolId}/students/${input.studentId}/photos/${crypto.randomUUID()}.jpg`;
+    await this.ensureBucket();
+    await this.client.send(new PutObjectCommand({
+      Bucket: this.bucket, Key: key, Body: input.body, ContentType: "image/jpeg",
+    }));
     return key;
   }
 

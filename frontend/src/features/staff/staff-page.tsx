@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Search, UsersRound } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
+import { ConfirmationDialog } from "@/components/shared/confirmation-dialog";
 import { PaginationControls } from "@/components/shared/pagination-controls";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -18,6 +19,7 @@ export function StaffPage() {
 	const queryClient = useQueryClient();
 	const [error, setError] = useState("");
 	const [editing, setEditing] = useState<StaffMember | null>(null);
+	const [removing, setRemoving] = useState<StaffMember | null>(null);
 	const [creating, setCreating] = useState(false);
 	const [search, setSearch] = useState("");
 	const [page, setPage] = useState(1);
@@ -84,6 +86,22 @@ export function StaffPage() {
 			setSaving(false);
 		}
 	}
+	async function remove() {
+		if (!removing || saving) return;
+		setSaving(true);
+		setError("");
+		try {
+			await api(`/staff/${removing.id}`, { method: "DELETE" });
+			setRemoving(null);
+			setPage(1);
+			await queryClient.invalidateQueries({ queryKey: ["staff"] });
+		} catch (reason) {
+			setError(reason instanceof Error ? reason.message : "Akun tidak dapat dihapus.");
+			setRemoving(null);
+		} finally {
+			setSaving(false);
+		}
+	}
 	return (
 		<>
 			<PageHeader
@@ -138,7 +156,11 @@ export function StaffPage() {
 							className="w-full rounded-xl border border-[#dfe3d9] bg-[#fffefa] py-2.5 pl-10 pr-3 text-sm text-[#17251b] outline-none transition placeholder:text-[#899188] focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
 						/>
 					</label>
-					<StaffDirectoryTable accounts={staff.data?.items} onEdit={setEditing} />
+					<StaffDirectoryTable
+						accounts={staff.data?.items}
+						onEdit={setEditing}
+						onRemove={setRemoving}
+					/>
 					<PaginationControls
 						page={page}
 						pageSize={pageSize}
@@ -158,6 +180,16 @@ export function StaffPage() {
 					onSubmit={update}
 				/>
 			)}
+			<ConfirmationDialog
+				open={Boolean(removing)}
+				title="Hapus akun sekolah?"
+				description={`Akses ${removing?.name ?? ""} ke sekolah ini akan dicabut dan penugasan kelasnya diakhiri. Riwayat kegiatan tetap tersimpan; email tidak dapat digunakan untuk membuat akun baru.`}
+				confirmLabel="Hapus akun"
+				confirmVariant="danger"
+				pending={saving}
+				onCancel={() => setRemoving(null)}
+				onConfirm={remove}
+			/>
 		</>
 	);
 }

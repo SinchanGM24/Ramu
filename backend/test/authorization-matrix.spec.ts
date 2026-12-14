@@ -52,6 +52,8 @@ describe("authorization matrix", () => {
         role: "TEACHER",
       }),
     ).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(staff.remove(request("TEACHER"), "user-2")).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(staff.remove(request("PRINCIPAL"), "user-2")).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
   it("reserves direct lifecycle execution and report publication for School Admin", async () => {

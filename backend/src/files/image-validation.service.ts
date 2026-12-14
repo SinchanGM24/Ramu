@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, Logger } from "@nestjs/common";
 import sharp from "sharp";
 
-type ImagePurpose = "SCHOOL_LOGO" | "PORTFOLIO";
+type ImagePurpose = "SCHOOL_LOGO" | "PORTFOLIO" | "STUDENT_PHOTO";
 
 type ImageLimits = {
   acceptedTypes: ReadonlySet<string>;
@@ -26,6 +26,13 @@ const limitsByPurpose: Record<ImagePurpose, ImageLimits> = {
     maxPixels: 4_000_000,
   },
   PORTFOLIO: {
+    acceptedTypes: new Set(["image/jpeg", "image/png", "image/webp"]),
+    maxBytes: 5 * 1024 * 1024,
+    maxWidth: 4096,
+    maxHeight: 4096,
+    maxPixels: 12_000_000,
+  },
+  STUDENT_PHOTO: {
     acceptedTypes: new Set(["image/jpeg", "image/png", "image/webp"]),
     maxBytes: 5 * 1024 * 1024,
     maxWidth: 4096,
@@ -76,7 +83,7 @@ export class ImageValidationService {
       throw new BadRequestException(
         input.purpose === "SCHOOL_LOGO"
           ? "Ukuran logo maksimal 2 MB."
-          : "Ukuran foto portfolio maksimal 5 MB.",
+          : "Ukuran foto maksimal 5 MB.",
       );
 
     const detectedType = detectImageType(input.body);
@@ -108,19 +115,19 @@ export class ImageValidationService {
         throw new BadRequestException(
           input.purpose === "SCHOOL_LOGO"
             ? "Dimensi logo terlalu besar. Maksimal 2048 × 2048 piksel."
-            : "Dimensi foto portfolio terlalu besar. Maksimal 4096 × 4096 piksel.",
+            : "Dimensi foto terlalu besar. Maksimal 4096 × 4096 piksel.",
         );
 
       const normalized = await source
         .rotate()
         .resize({
-          width: input.purpose === "SCHOOL_LOGO" ? 1600 : 2400,
-          height: input.purpose === "SCHOOL_LOGO" ? 1600 : 2400,
+          width: input.purpose === "STUDENT_PHOTO" ? 1200 : input.purpose === "SCHOOL_LOGO" ? 1600 : 2400,
+          height: input.purpose === "STUDENT_PHOTO" ? 1200 : input.purpose === "SCHOOL_LOGO" ? 1600 : 2400,
           fit: "inside",
           withoutEnlargement: true,
         })
         .flatten({ background: "#ffffff" })
-        .jpeg({ mozjpeg: true, progressive: true, quality: 88 })
+        .jpeg({ mozjpeg: true, progressive: true, quality: input.purpose === "STUDENT_PHOTO" ? 85 : 88 })
         .toBuffer();
 
       const result = {

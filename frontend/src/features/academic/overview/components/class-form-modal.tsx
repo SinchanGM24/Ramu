@@ -1,5 +1,5 @@
 import { useAcademicTerminology } from "@/features/academic/terminology";
-import { FormEvent, useState } from "react";
+import { FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { ModalDialog } from "@/components/shared/modal-dialog";
 
@@ -16,19 +16,6 @@ export function ClassFormModal({
 	onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }) {
 	const { term } = useAcademicTerminology();
-	const [ageError, setAgeError] = useState("");
-	function submit(event: FormEvent<HTMLFormElement>) {
-		const data = new FormData(event.currentTarget);
-		const min = String(data.get("ageMin") ?? "");
-		const max = String(data.get("ageMax") ?? "");
-		if ((min === "") !== (max === "") || (min !== "" && Number(min) > Number(max))) {
-			event.preventDefault();
-			setAgeError("Isi kedua batas rentang usia dengan urutan yang sesuai.");
-			return;
-		}
-		setAgeError("");
-		onSubmit(event);
-	}
 	return (
 		<ModalDialog
 			title={term("Tambah kelas")}
@@ -40,7 +27,7 @@ export function ClassFormModal({
 			closeOnEscape
 			closeOnBackdrop
 		>
-			<form onSubmit={submit} className="space-y-4">
+			<form onSubmit={onSubmit} className="space-y-4">
 				<label className="block text-sm font-semibold text-slate-700">
 					{term("Nama kelas")}
 					<span className="mt-1.5 block">
@@ -53,38 +40,17 @@ export function ClassFormModal({
 						/>
 					</span>
 				</label>
-				<fieldset>
-					<legend className="text-sm font-semibold text-slate-700">Rentang usia (opsional)</legend>
-					<div className="mt-2 grid grid-cols-2 gap-3">
-						<label className="text-sm">
-							Usia minimum (tahun)
-							<input
-								name="ageMin"
-								type="number"
-								min="0"
-								max="18"
-								step="1"
-								className={`${inputClass} mt-1`}
-							/>
-						</label>
-						<label className="text-sm">
-							Usia maksimum (tahun)
-							<input
-								name="ageMax"
-								type="number"
-								min="0"
-								max="18"
-								step="1"
-								className={`${inputClass} mt-1`}
-							/>
-						</label>
-					</div>
-				</fieldset>
-				{ageError ? (
-					<p role="alert" className="text-sm text-red-700">
-						{ageError}
-					</p>
-				) : null}
+				<label className="block text-sm font-semibold text-slate-700">
+					Kategori usia
+					<select name="ageRange" required defaultValue="" className={`${inputClass} mt-1.5`}>
+						<option value="" disabled>
+							Pilih kategori usia
+						</option>
+						<option value="3">3–4 tahun</option>
+						<option value="4">4–5 tahun</option>
+						<option value="5">5–6 tahun</option>
+					</select>
+				</label>
 				<div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
 					<Button type="button" variant="ghost" onClick={onClose}>
 						Batal

@@ -25,6 +25,7 @@ export type PublishedReport = {
 };
 
 export type StudentProfile = {
+	photo_storage_key?: string | null;
 	id: string;
 	name: string;
 	student_number?: string | null;

@@ -48,7 +48,7 @@ function publicationPreparationClient(
             {
               id: "report-1",
               status: "APPROVED",
-              student_id: "student-1",
+              template_age_min: 4, student_id: "student-1",
               semester_id: "semester-1",
               student_enrollment_id: "enrollment-1",
               school_name: "TK Contoh Ceria",
@@ -80,7 +80,7 @@ describe("ReportsController", () => {
     const queries: Array<{ sql: string; values?: unknown[] }> = [];
     const client = { query: async (sql: string, values?: unknown[]) => {
       queries.push({ sql, values });
-      if (sql.includes("FROM reports r JOIN schools school")) return { rows: [{ student_id: "student-1", semester_id: "semester-1" }] };
+      if (sql.includes("FROM reports r JOIN schools school")) return { rows: [{ template_age_min: 4, student_id: "student-1", semester_id: "semester-1" }] };
       if (sql.includes("FROM extracurricular_records")) return { rows: [{ activity_name: "Menari", grade: "A" }] };
       if (sql.includes("FROM guardian_contacts")) return { rows: [{ name: "Ibu Sari", relationship: "Ibu" }] };
       return { rows: [] };
@@ -103,7 +103,7 @@ describe("ReportsController", () => {
     const queries: string[] = [];
     const client = { query: async (sql: string) => {
       queries.push(sql);
-      if (sql.includes("FROM reports r JOIN schools school")) return { rows: [{ student_id: "student-1", semester_id: "semester-1" }] };
+      if (sql.includes("FROM reports r JOIN schools school")) return { rows: [{ template_age_min: 4, student_id: "student-1", semester_id: "semester-1" }] };
       return { rows: [], rowCount: 0 };
     } };
     const db = { transaction: async (callback: (input: typeof client) => Promise<unknown>) => callback(client) };
@@ -117,7 +117,7 @@ describe("ReportsController", () => {
     const queries: Array<{ sql: string; values?: unknown[] }> = [];
     const client = { query: async (sql: string, values?: unknown[]) => {
       queries.push({ sql, values });
-      return { rows: sql.startsWith("SELECT student_id") ? [{ student_id: "student-1", semester_id: "semester-1" }] : [] };
+      return { rows: sql.startsWith("SELECT student_id") ? [{ template_age_min: 4, student_id: "student-1", semester_id: "semester-1" }] : [] };
     } };
     const db = { transaction: async (callback: (input: typeof client) => Promise<unknown>, schoolId: string) => {
       expect(schoolId).toBe("school-1");
@@ -527,7 +527,7 @@ describe("ReportsController", () => {
             rows: [
               {
                 id: "report-1",
-                student_id: "student-1",
+                template_age_min: 4, student_id: "student-1",
                 semester_id: "semester-1",
               },
             ],

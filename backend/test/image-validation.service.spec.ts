@@ -59,4 +59,14 @@ describe("ImageValidationService", () => {
     expect(normalized.extension).toBe("jpg");
     expect(normalized.body.subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]));
   });
+
+  it("limits student photo dimensions and rejects oversized uploads", async () => {
+    const source = await sharp({ create: { width: 2000, height: 1500, channels: 3, background: "#ffffff" } }).png().toBuffer();
+    const image = await service.validateAndNormalize({ body: source, declaredContentType: "image/png", purpose: "STUDENT_PHOTO" });
+    const metadata = await sharp(image.body).metadata();
+    expect(metadata.format).toBe("jpeg");
+    expect(metadata.width).toBe(1200);
+    expect(metadata.height).toBe(900);
+    await expect(service.validateAndNormalize({ body: Buffer.alloc(5 * 1024 * 1024 + 1), declaredContentType: "image/jpeg", purpose: "STUDENT_PHOTO" })).rejects.toBeInstanceOf(BadRequestException);
+  });
 });
