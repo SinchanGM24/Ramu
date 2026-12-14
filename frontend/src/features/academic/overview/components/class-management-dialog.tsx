@@ -12,7 +12,6 @@ import { api } from "@/lib/api";
 import { authSessionQueryOptions } from "@/features/auth/session";
 import type { ClassPeriod, StaffMember, TeacherAssignment } from "../types";
 import { ClassNameEditor } from "./class-name-editor";
-import { ClassAgeEditor } from "./class-age-editor";
 
 const inputClass =
 	"w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100";
@@ -138,13 +137,21 @@ export function ClassManagementDialog({
 				{session.data?.role === "SCHOOL_ADMIN" ? (
 					<>
 						<ClassNameEditor groupId={period.class_group_id} name={name} onRenamed={setName} />
-						<ClassAgeEditor
-							groupId={period.class_group_id}
-							ageMin={period.age_min}
-							ageMax={period.age_max}
-						/>
 					</>
 				) : null}
+				<div className="mt-4 rounded-xl border border-slate-200 px-3 py-3">
+					<p className="text-sm font-semibold text-slate-700">Kategori usia</p>
+					<p className="mt-1 text-sm text-slate-700">
+						{period.age_min != null && period.age_max != null
+							? `${period.age_min}–${period.age_max} tahun`
+							: "Belum ditentukan"}
+					</p>
+					<p className="mt-1 text-xs leading-5 text-slate-500">
+						{term(
+							"Kategori usia tidak dapat diubah. Buat kelas baru untuk kategori usia yang sesuai.",
+						)}
+					</p>
+				</div>
 
 				<div className="mt-4 flex items-center justify-between rounded-xl border border-slate-200 px-3 py-3">
 					<div>

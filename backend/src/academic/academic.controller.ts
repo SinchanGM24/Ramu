@@ -32,10 +32,10 @@ const classGroupSchema = z.object({
   ageMin: z.number().int().min(3).max(5),
   ageMax: z.number().int().min(4).max(6),
 });
-const classGroupUpdateSchema = classGroupSchema.partial().refine(
-  (input) => input.name !== undefined || input.isActive !== undefined || input.ageMin !== undefined || input.ageMax !== undefined,
+const classGroupUpdateSchema = classGroupSchema.pick({ name: true, isActive: true }).partial().strict().refine(
+  (input) => input.name !== undefined || input.isActive !== undefined,
   "Pilih data yang ingin diubah.",
-).refine((v) => (v.ageMin === undefined && v.ageMax === undefined) || (v.ageMin !== undefined && v.ageMax === v.ageMin + 1), "Pilih kelompok usia 3–4, 4–5, atau 5–6 tahun.");
+);
 const enrollmentSchema = z.object({
   studentId: z.string().guid(),
   academicYearId: z.string().guid(),
@@ -320,13 +320,15 @@ export class AcademicController {
     @Body() body: unknown,
   ) {
     const actor = this.auth.require(request, ["SCHOOL_ADMIN"]);
+    if (typeof body === "object" && body !== null && ("ageMin" in body || "ageMax" in body))
+      throw new BadRequestException("Kategori usia tidak dapat diubah. Buat kelas baru untuk kategori usia lain.");
     const input = classGroupUpdateSchema.parse(body);
     try {
       return await this.db.transaction(async (c) => {
         const group = (
           await c.query(
-            "UPDATE class_groups SET name=COALESCE($3,name),is_active=COALESCE($4,is_active),age_min=CASE WHEN $5 THEN $6 ELSE age_min END,age_max=CASE WHEN $5 THEN $7 ELSE age_max END WHERE id=$1 AND school_id=$2 RETURNING *",
-            [id, actor.schoolId, input.name ?? null, input.isActive ?? null, input.ageMin !== undefined, input.ageMin ?? null, input.ageMax ?? null],
+            "UPDATE class_groups SET name=COALESCE($3,name),is_active=COALESCE($4,is_active) WHERE id=$1 AND school_id=$2 RETURNING *",
+            [id, actor.schoolId, input.name ?? null, input.isActive ?? null],
           )
         ).rows[0];
         if (!group) throw new NotFoundException("Kelas tidak ditemukan.");
@@ -448,10 +450,12 @@ export class AcademicController {
           throw new NotFoundException("Tahun ajaran tidak ditemukan.");
         const group = (
           await c.query(
-            "INSERT INTO class_groups(school_id,name,age_min,age_max) VALUES($1,$2,$3,$4) ON CONFLICT(school_id,name) DO UPDATE SET age_min=COALESCE(EXCLUDED.age_min,class_groups.age_min),age_max=COALESCE(EXCLUDED.age_max,class_groups.age_max) RETURNING id",
+            "INSERT INTO class_groups(school_id,name,age_min,age_max) VALUES($1,$2,$3,$4) ON CONFLICT(school_id,name) DO UPDATE SET name=class_groups.name WHERE class_groups.age_min=EXCLUDED.age_min AND class_groups.age_max=EXCLUDED.age_max RETURNING id",
             [actor.schoolId, input.name, input.ageMin ?? null, input.ageMax ?? null],
           )
         ).rows[0];
+        if (!group)
+          throw new ConflictException("Nama kelas sudah digunakan dengan kategori usia berbeda atau belum ditentukan. Gunakan nama baru untuk kelas ini.");
         const period = (
           await c.query(
             "INSERT INTO class_periods(school_id,class_group_id,academic_year_id) VALUES($1,$2,$3) RETURNING *",

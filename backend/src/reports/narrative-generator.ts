@@ -219,7 +219,18 @@ function interestSentence(
   const includesSongChoice = items.some(
     (item) => item.semanticGroup === "seni-2",
   );
-  if (!includesMusic && !includesSongChoice)
+  const includesFavoriteRequest = items.some(
+    (item) => item.semanticGroup === "seni-lagu-favorit",
+  );
+  const includesReading = items.some(
+    (item) => item.semanticGroup === "minat-bacaan",
+  );
+  if (
+    !includesMusic &&
+    !includesSongChoice &&
+    !includesFavoriteRequest &&
+    !includesReading
+  )
     throw new Error(
       "Interest narrative metadata must use a supported music semantic group.",
     );
@@ -246,15 +257,36 @@ function interestSentence(
             : "masih dapat diajak memilih lagu yang disukainya"
           : "memilih lagu yang disukainya"
     : "";
+  const favoriteRequestAction = includesFavoriteRequest
+    ? rating === "MB"
+      ? "mulai meminta lagu yang disukainya untuk diperdengarkan kembali"
+      : rating === "BB"
+        ? "masih dapat diajak meminta lagu yang disukainya untuk diperdengarkan kembali"
+        : "meminta lagu yang disukainya untuk diperdengarkan kembali"
+    : "";
+  const readingAction = includesReading
+    ? rating === "MB"
+      ? "mulai menunjukkan minat dan penghargaan terhadap bacaan"
+      : rating === "BB"
+        ? "masih dapat diajak menikmati dan menghargai bacaan"
+        : "menikmati dan menghargai bacaan"
+    : "";
   const activity =
     opening === "context"
-      ? "Dalam kegiatan bermusik, "
+      ? includesReading
+        ? "Dalam kegiatan membaca, "
+        : "Dalam kegiatan bermusik, "
       : opening === "additional"
         ? "Selain itu, "
         : "";
   const subject = `Ananda ${name}${opening === "subject-also" ? " juga" : ""}`;
   return `${activity}${subject} ${joinNaturally(
-    [musicAction, songChoiceAction].filter(Boolean),
+    [
+      musicAction,
+      songChoiceAction,
+      favoriteRequestAction,
+      readingAction,
+    ].filter(Boolean),
   )}.`;
 }
 
@@ -262,6 +294,7 @@ function signature(input: {
   studentId: string;
   semesterId: string;
   areaId: string;
+  engineVersion?: string;
   assessments: NarrativeAssessment[];
 }) {
   const payload = input.assessments
@@ -282,7 +315,7 @@ function signature(input: {
   return createHash("sha256")
     .update(
       JSON.stringify([
-        SMART_NARRATIVE_ENGINE_VERSION,
+        input.engineVersion ?? SMART_NARRATIVE_ENGINE_VERSION,
         input.studentId,
         input.semesterId,
         input.areaId,
@@ -296,6 +329,7 @@ export function buildNarrativeDraft(input: {
   studentId: string;
   semesterId: string;
   areaId: string;
+  engineVersion?: string;
   studentName: string;
   nickname?: string | null;
   areaName: string;
@@ -313,8 +347,7 @@ export function buildNarrativeDraft(input: {
   );
   const interestByRating = (rating: NarrativeRating) =>
     usable.filter(
-      (item) =>
-        item.narrativeMode === "INTEREST" && item.rating === rating,
+      (item) => item.narrativeMode === "INTEREST" && item.rating === rating,
     );
   if (omitted.length)
     warnings.push(
@@ -440,9 +473,7 @@ export function buildNarrativeDraft(input: {
           recommendation !== null,
       );
     for (const recommendation of recommendations)
-      lines.push(
-        `${recommendation.transition}${recommendation.content}.`,
-      );
+      lines.push(`${recommendation.transition}${recommendation.content}.`);
   }
   addInterestSentence("BB");
   if (
@@ -451,7 +482,7 @@ export function buildNarrativeDraft(input: {
     (veryStrong.length || strong.length)
   )
     lines.push(
-    `${languageFor(veryStrong.length ? veryStrong : strong).reinforcement} dapat terus diberikan agar perkembangan Ananda ${name} semakin mantap.`,
+      `${languageFor(veryStrong.length ? veryStrong : strong).reinforcement} dapat terus diberikan agar perkembangan Ananda ${name} semakin mantap.`,
     );
   if (!usable.length)
     warnings.push(

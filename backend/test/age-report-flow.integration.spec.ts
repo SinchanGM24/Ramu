@@ -6,6 +6,7 @@ import { AuditService } from "../src/audit/audit.service";
 import { ReportsController } from "../src/reports/reports.controller";
 import { ReportWorkspaceController } from "../src/reports/report-workspace.controller";
 import { getReportCompleteness } from "../src/reports/report-completeness";
+import { AcademicController } from "../src/academic/academic.controller";
 
 describe.skipIf(process.env.AGE_REPORT_TEST_DATABASE_URL === undefined)("age-specific report flow in PostgreSQL", () => {
   it("freezes each age, scopes indicators and computes progress without mixing templates", async () => {
@@ -46,6 +47,7 @@ describe.skipIf(process.env.AGE_REPORT_TEST_DATABASE_URL === undefined)("age-spe
       const pdf = { storePublishedReport: async (input: any) => { pdfSnapshot = input.snapshot; return "test/report.pdf"; }, deleteStoredObject: async () => undefined };
       const reports = new ReportsController(auth, db as never, audit, pdf as never);
       const workspace = new ReportWorkspaceController(auth, db as never, audit);
+      const academic = new AcademicController(auth, db as never, audit);
       const request = { auth: { schoolId: school, userId: user, role: "SCHOOL_ADMIN" } } as never;
       const created: Array<{ id: string; age: number; count: number }> = [];
       for (const student of students) {
@@ -60,6 +62,11 @@ describe.skipIf(process.env.AGE_REPORT_TEST_DATABASE_URL === undefined)("age-spe
       }
       const first = (await workspace.workspace(request, created[0].id))!;
       const other = (await workspace.workspace(request, created[2].id))!;
+      const nextYear = (await client.query<{ id: string }>("INSERT INTO academic_years(school_id,name,starts_on,ends_on) VALUES($1,'2095','2095-01-01','2095-12-31') RETURNING id", [school])).rows[0].id;
+      await expect(academic.createClassPeriod(request, { name: "Kelompok 3", academicYearId: nextYear, ageMin: 5, ageMax: 6 })).rejects.toThrow("kategori usia berbeda");
+      expect((await client.query("SELECT age_min,age_max FROM class_groups WHERE id=$1", [students[0].group])).rows[0]).toEqual({ age_min: 3, age_max: 4 });
+      await expect(academic.createClassPeriod(request, { name: "Kelompok 3", academicYearId: nextYear, ageMin: 3, ageMax: 4 })).resolves.toMatchObject({ class_group_id: students[0].group });
+      await expect(academic.updateClassGroup(request, students[0].group, { ageMin: 5, ageMax: 6 })).rejects.toThrow("Kategori usia tidak dapat diubah");
       const teacherRequest = { auth: { schoolId: school, userId: teacher, role: "TEACHER" } } as never;
       expect((await workspace.workspace(teacherRequest, created[0].id))?.report.id).toBe(created[0].id);
       await expect(workspace.workspace(teacherRequest, created[2].id)).rejects.toThrow();
@@ -69,8 +76,17 @@ describe.skipIf(process.env.AGE_REPORT_TEST_DATABASE_URL === undefined)("age-spe
       const scaleOptionId = first.scales[0].id;
       await expect(reports.saveAssessment(request, created[0].id, otherIndicator, { scaleOptionId })).rejects.toThrow("Indikator atau skala tidak valid");
       for (const indicator of firstIndicators) await reports.saveAssessment(request, created[0].id, indicator.id, { scaleOptionId });
+      // A school may already have the older age template without curated metadata.
+      await client.query(`DELETE FROM indicator_narrative_metadata WHERE school_id=$1 AND indicator_id IN (
+        SELECT i.id FROM indicators i JOIN sub_areas s ON s.id=i.sub_area_id
+        JOIN development_areas a ON a.id=s.development_area_id JOIN assessment_frameworks f ON f.id=a.framework_id
+        WHERE f.school_id=$1 AND f.name='DEFAULT_TK_REPORT_TEMPLATE_3_4_V1')`, [school]);
       const narrative = await workspace.generateNarrative(request, created[0].id, firstArea.id);
       expect(narrative.content).toBeTruthy();
+      expect(narrative.generation.warnings.some((warning: string) => warning.includes("metadata narasi"))).toBe(false);
+      expect((await client.query(`SELECT count(*)::int AS count FROM indicator_narrative_metadata m JOIN indicators i ON i.id=m.indicator_id JOIN sub_areas s ON s.id=i.sub_area_id JOIN development_areas a ON a.id=s.development_area_id JOIN assessment_frameworks f ON f.id=a.framework_id WHERE m.school_id=$1 AND f.name='DEFAULT_TK_REPORT_TEMPLATE_3_4_V1'`, [school])).rows[0].count).toBe(66);
+      await client.query("UPDATE report_narrative_generations SET engine_version='1.5.4' WHERE report_id=$1 AND development_area_id=$2", [created[0].id, firstArea.id]);
+      expect((await workspace.workspace(request, created[0].id))!.areas[0].narrativeStale).toBe(true);
       const incompleteAfterSave = await getReportCompleteness(client, { id: created[0].id, studentId: students[0].id, semesterId: semester, schoolId: school });
       expect(incompleteAfterSave.missingAssessments).toHaveLength(66 - firstIndicators.length);
       expect(incompleteAfterSave.missingNarratives).toHaveLength(5);
@@ -93,11 +109,40 @@ describe.skipIf(process.env.AGE_REPORT_TEST_DATABASE_URL === undefined)("age-spe
           ON CONFLICT(student_id,semester_id,indicator_id) DO NOTHING`,
           [school, students[index].id, semester, scaleOptionId, user, ({ 3: "DEFAULT_TK_REPORT_TEMPLATE_3_4_V1", 4: "DEFAULT_TK_REPORT_TEMPLATE", 5: "DEFAULT_TK_REPORT_TEMPLATE_5_6_V1" } as Record<number, string>)[entry.age]]);
         for (const area of data.areas) {
-          await workspace.saveNarrative(request, entry.id, area.id, { content: "Narasi perkembangan." });
+          if (entry.age === 4) await workspace.saveNarrative(request, entry.id, area.id, { content: "Narasi perkembangan." });
+          else {
+            const generated = await workspace.generateNarrative(request, entry.id, area.id);
+            expect(generated.content).toContain(`Ananda Murid`);
+            expect(generated.generation.warnings.some((warning: string) => warning.includes("metadata narasi"))).toBe(false);
+          }
         }
+        // Extra assessments from another age must never affect this report's review.
+        const otherTemplate = ({ 3: "DEFAULT_TK_REPORT_TEMPLATE", 4: "DEFAULT_TK_REPORT_TEMPLATE_5_6_V1", 5: "DEFAULT_TK_REPORT_TEMPLATE_3_4_V1" } as Record<number, string>)[entry.age];
+        await client.query(`INSERT INTO student_assessments(school_id,student_id,semester_id,indicator_id,scale_option_id,assessed_by)
+          SELECT $1,$2,$3,indicator.id,$4,$5 FROM indicators indicator
+          JOIN sub_areas subarea ON subarea.id=indicator.sub_area_id AND subarea.school_id=$1
+          JOIN development_areas area ON area.id=subarea.development_area_id AND area.school_id=$1
+          JOIN assessment_frameworks framework ON framework.id=area.framework_id AND framework.school_id=$1
+          WHERE indicator.school_id=$1 AND framework.name=$6 LIMIT 1
+          ON CONFLICT(student_id,semester_id,indicator_id) DO NOTHING`,
+          [school, students[index].id, semester, scaleOptionId, user, otherTemplate]);
         await client.query("INSERT INTO attendance_summaries(school_id,student_id,semester_id) VALUES($1,$2,$3)", [school, students[index].id, semester]);
         await workspace.submit(request, entry.id);
+        const preview = await reports.editor(request, entry.id);
+        expect(preview!.report.age_min).toBe(entry.age);
+        expect(preview!.assessments).toHaveLength(entry.count);
+        const summary = await reports.reviewSummary(request, entry.id);
+        expect(summary.areas).toHaveLength(data.areas.length);
+        for (const [areaIndex, area] of data.areas.entries()) {
+          const count = area.subAreas.flatMap((sub: any) => sub.indicators).length;
+          const reviewed = summary.areas[areaIndex];
+          expect(reviewed.name).toBe(area.name);
+          expect(reviewed.unfilled).toBe(0);
+          expect(reviewed.bb + reviewed.mb + reviewed.bsh + reviewed.bsb).toBe(count);
+          expect(reviewed[data.scales[0].code.toLowerCase()]).toBe(count);
+        }
         await reports.move(request, entry.id, { action: "review" });
+        expect((await reports.reviewSummary(request, entry.id)).areas).toEqual(summary.areas);
         await reports.move(request, entry.id, { action: "approve" });
         await reports.publish(request, entry.id);
         expect(pdfSnapshot.assessments).toHaveLength(entry.count);
@@ -106,6 +151,7 @@ describe.skipIf(process.env.AGE_REPORT_TEST_DATABASE_URL === undefined)("age-spe
       }
       await client.query("SELECT set_config('app.school_id',$1,true)", [otherSchool]);
       expect(await workspace.workspace({ auth: { schoolId: otherSchool, userId: user, role: "SCHOOL_ADMIN" } } as never, created[0].id)).toBeNull();
+      await expect(reports.reviewSummary({ auth: { schoolId: otherSchool, userId: user, role: "SCHOOL_ADMIN" } } as never, created[0].id)).rejects.toThrow("Raport untuk ditinjau tidak ditemukan.");
     } finally {
       await client.query("ROLLBACK");
       client.release();

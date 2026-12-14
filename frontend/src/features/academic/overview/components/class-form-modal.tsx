@@ -50,6 +50,9 @@ export function ClassFormModal({
 						<option value="4">4–5 tahun</option>
 						<option value="5">5–6 tahun</option>
 					</select>
+					<span className="mt-1 block text-xs font-normal text-slate-500">
+						Kategori usia menentukan template raport dan tidak dapat diubah setelah disimpan.
+					</span>
 				</label>
 				<div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
 					<Button type="button" variant="ghost" onClick={onClose}>

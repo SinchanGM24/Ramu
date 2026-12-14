@@ -26,15 +26,37 @@ describe("class group changes", () => {
     const controller = new AcademicController(new AuthService({} as never), db as never, { record: async (event: any) => records.push(event) } as never);
     await expect(controller.updateClassGroup(actor("SCHOOL_ADMIN"), "group-1", { name: " Melati " })).resolves.toMatchObject({ name: "Melati", is_active: false });
     expect(queries[0].sql).toContain("WHERE id=$1 AND school_id=$2");
-    expect(queries[0].values).toEqual(["group-1", "school-1", "Melati", null, false, null, null]);
+    expect(queries[0].values).toEqual(["group-1", "school-1", "Melati", null]);
     expect(records[0]).toMatchObject({ schoolId: "school-1", action: "class_group.updated", entityId: "group-1", metadata: { name: "Melati", isActive: false } });
     await controller.updateClassGroup(actor("SCHOOL_ADMIN"), "group-1", { isActive: true });
-    expect(queries[1].values).toEqual(["group-1", "school-1", null, true, false, null, null]);
-    await controller.updateClassGroup(actor("SCHOOL_ADMIN"), "group-1", { ageMin: 4, ageMax: 5 });
-    expect(queries[2].values).toEqual(["group-1", "school-1", null, null, true, 4, 5]);
+    expect(queries[1].values).toEqual(["group-1", "school-1", null, true]);
+    await expect(controller.updateClassGroup(actor("SCHOOL_ADMIN"), "group-1", { ageMin: 4, ageMax: 5 })).rejects.toThrow("Kategori usia tidak dapat diubah");
     await expect(controller.updateClassGroup(actor("SCHOOL_ADMIN"), "group-1", { ageMin: null, ageMax: null })).rejects.toThrow();
     await expect(controller.updateClassGroup(actor("SCHOOL_ADMIN"), "group-1", { ageMin: 5, ageMax: 4 })).rejects.toThrow();
     await expect(controller.updateClassGroup(actor("SCHOOL_ADMIN"), "group-1", { ageMin: 4 })).rejects.toThrow();
+  });
+
+  it("reuses an existing group only when its age matches", async () => {
+    const queries: Array<{ sql: string; values: unknown[] }> = [];
+    let groupExistsWithSameAge = true;
+    const client = { query: async (sql: string, values: unknown[]) => {
+      queries.push({ sql, values });
+      if (sql.startsWith("SELECT 1 FROM academic_years")) return { rowCount: 1, rows: [{ id: "year" }] };
+      if (sql.startsWith("INSERT INTO class_groups")) return { rows: groupExistsWithSameAge ? [{ id: "group-1" }] : [] };
+      return { rows: [{ id: "period-1" }] };
+    } };
+    const db = { transaction: async (callback: (client: any) => unknown, schoolId: string) => {
+      expect(schoolId).toBe("school-1");
+      return callback(client);
+    } };
+    const controller = new AcademicController(new AuthService({} as never), db as never, { record: async () => undefined } as never);
+    const input = { name: "Melati", academicYearId: "d06d71b9-67eb-4c5c-9af5-f036e7d4c010", ageMin: 3, ageMax: 4 };
+    await expect(controller.createClassPeriod(actor("SCHOOL_ADMIN"), input)).resolves.toMatchObject({ id: "period-1" });
+    expect(queries[1].sql).toContain("WHERE class_groups.age_min=EXCLUDED.age_min AND class_groups.age_max=EXCLUDED.age_max");
+    expect(queries[1].values).toEqual(["school-1", "Melati", 3, 4]);
+    groupExistsWithSameAge = false;
+    await expect(controller.createClassPeriod(actor("SCHOOL_ADMIN"), input)).rejects.toThrow("kategori usia berbeda atau belum ditentukan");
+    await expect(controller.createClassPeriod(actor("TEACHER"), input)).rejects.toThrow();
   });
 
   it("requires a supported age range when creating a group", async () => {

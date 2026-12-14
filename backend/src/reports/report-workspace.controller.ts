@@ -13,6 +13,7 @@ import {
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
 import { templateNameForAge } from "../assessment/age-template";
+import { seedAgeNarrativeMetadata } from "../assessment/seed-age-narrative-metadata";
 import { AuditService } from "../audit/audit.service";
 import { AuthService } from "../auth/auth.service";
 import { DatabaseService } from "../database/database.service";
@@ -27,6 +28,10 @@ import {
 } from "./narrative-generator";
 
 const narrativeSchema = z.object({ content: z.string().max(5000) });
+const narrativeEngineVersion = (age: number) =>
+  age === 3 || age === 5
+    ? `${SMART_NARRATIVE_ENGINE_VERSION}-usia-v2`
+    : SMART_NARRATIVE_ENGINE_VERSION;
 
 @Controller("reports")
 export class ReportWorkspaceController {
@@ -63,7 +68,13 @@ export class ReportWorkspaceController {
         LEFT JOIN student_assessments assessment ON assessment.indicator_id=i.id AND assessment.student_id=$2 AND assessment.semester_id=$3
         LEFT JOIN assessment_scale_options option ON option.id=assessment.scale_option_id
         WHERE f.name=$4 AND f.school_id=$5 AND da.school_id=$5 AND sa.school_id=$5 AND i.school_id=$5 AND f.is_active ORDER BY da.position,sa.position,i.position`,
-          [id, report.student_id, report.semester_id, templateNameForAge(report.template_age_min), actor.schoolId],
+          [
+            id,
+            report.student_id,
+            report.semester_id,
+            templateNameForAge(report.template_age_min),
+            actor.schoolId,
+          ],
         )
       ).rows;
       const latestGenerations = (
@@ -120,7 +131,8 @@ export class ReportWorkspaceController {
         const narrativeStale = Boolean(
           narrativeIsGenerated &&
             generation &&
-            (generation.engine_version !== SMART_NARRATIVE_ENGINE_VERSION ||
+            (generation.engine_version !==
+              narrativeEngineVersion(report.template_age_min) ||
               (area.latestAssessmentAt &&
                 new Date(area.latestAssessmentAt) >
                   new Date(generation.created_at))),
@@ -265,6 +277,12 @@ export class ReportWorkspaceController {
         )
       ).rows[0];
       if (!area) throw new BadRequestException("Area perkembangan tidak valid");
+      await seedAgeNarrativeMetadata(
+        client,
+        actor.schoolId,
+        report.template_age_min,
+        templateNameForAge(report.template_age_min),
+      );
       const rows = (
         await client.query<{
           id: string;
@@ -304,6 +322,7 @@ export class ReportWorkspaceController {
         studentId: report.student_id,
         semesterId: report.semester_id,
         areaId,
+        engineVersion: narrativeEngineVersion(report.template_age_min),
         studentName: report.student_name,
         nickname: report.nickname,
         areaName: area.name,
@@ -339,7 +358,7 @@ export class ReportWorkspaceController {
             id,
             areaId,
             actor.userId,
-            SMART_NARRATIVE_ENGINE_VERSION,
+            narrativeEngineVersion(report.template_age_min),
             draft.signature,
             content,
             draft.coveredIndicatorIds,
