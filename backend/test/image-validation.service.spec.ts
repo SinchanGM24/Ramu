@@ -67,6 +67,7 @@ describe("ImageValidationService", () => {
     expect(metadata.format).toBe("jpeg");
     expect(metadata.width).toBe(1200);
     expect(metadata.height).toBe(900);
-    await expect(service.validateAndNormalize({ body: Buffer.alloc(5 * 1024 * 1024 + 1), declaredContentType: "image/jpeg", purpose: "STUDENT_PHOTO" })).rejects.toBeInstanceOf(BadRequestException);
+    expect(image.body.length).toBeLessThanOrEqual(2 * 1024 * 1024);
+    await expect(service.validateAndNormalize({ body: Buffer.alloc(2 * 1024 * 1024 + 1), declaredContentType: "image/jpeg", purpose: "STUDENT_PHOTO" })).rejects.toBeInstanceOf(BadRequestException);
   });
 });

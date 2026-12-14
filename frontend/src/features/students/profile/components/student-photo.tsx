@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Camera } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { api, API_URL } from "@/lib/api";
+import { PHOTO_SOURCE_LIMIT } from "../photo-crop";
+import { StudentPhotoCropDialog } from "./student-photo-crop-dialog";
 
 export function StudentPhoto({
 	studentId,
@@ -20,14 +21,10 @@ export function StudentPhoto({
 	const [pending, setPending] = useState(false);
 	const [message, setMessage] = useState("");
 	const [revision, setRevision] = useState(0);
-	async function upload() {
-		if (!file || pending) return;
-		if (file.size > 5 * 1024 * 1024) {
-			setMessage("Ukuran foto maksimal 5 MB.");
-			return;
-		}
+	async function upload(croppedPhoto: File) {
+		if (pending) return;
 		const body = new FormData();
-		body.append("file", file);
+		body.append("file", croppedPhoto);
 		setPending(true);
 		setMessage("");
 		try {
@@ -37,7 +34,7 @@ export function StudentPhoto({
 			setFile(null);
 			setMessage("Foto murid tersimpan.");
 		} catch (error) {
-			setMessage(error instanceof Error ? error.message : "Foto belum dapat diunggah.");
+			throw error instanceof Error ? error : new Error("Foto belum dapat diunggah.");
 		} finally {
 			setPending(false);
 		}
@@ -48,7 +45,8 @@ export function StudentPhoto({
 				<Camera size={18} /> Foto murid
 			</h2>
 			<p className="mt-1 text-sm text-[#637065]">
-				Foto digunakan pada identitas raport. Pilih JPG, PNG, atau WebP maksimal 5 MB.
+				Foto digunakan pada identitas raport. Pilih JPG, PNG, atau WebP dengan ukuran awal maksimal
+				25 MB; hasilnya akan disesuaikan hingga maksimal 2 MB.
 			</p>
 			<div className="mt-4 flex flex-wrap items-center gap-4">
 				{hasPhoto ? (
@@ -63,19 +61,27 @@ export function StudentPhoto({
 					</div>
 				)}
 				{canEdit ? (
-					<div className="space-y-3">
+					<div>
 						<input
-							key={revision}
 							type="file"
 							accept="image/jpeg,image/png,image/webp"
-							onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+							onChange={(event) => {
+								const selected = event.target.files?.[0];
+								event.target.value = "";
+								if (!selected) return;
+								if (!["image/jpeg", "image/png", "image/webp"].includes(selected.type)) {
+									setMessage("Pilih foto JPG, PNG, atau WebP.");
+									return;
+								}
+								if (selected.size > PHOTO_SOURCE_LIMIT) {
+									setMessage("Ukuran foto awal maksimal 25 MB.");
+									return;
+								}
+								setMessage("");
+								setFile(selected);
+							}}
 							aria-label="Pilih foto murid"
 						/>
-						<div>
-							<Button type="button" disabled={!file || pending} onClick={() => void upload()}>
-								{pending ? "Mengunggah..." : "Unggah foto"}
-							</Button>
-						</div>
 					</div>
 				) : null}
 			</div>
@@ -83,6 +89,14 @@ export function StudentPhoto({
 				<p role="status" className="mt-3 text-sm text-[#526156]">
 					{message}
 				</p>
+			) : null}
+			{file ? (
+				<StudentPhotoCropDialog
+					file={file}
+					pending={pending}
+					onClose={() => setFile(null)}
+					onUpload={upload}
+				/>
 			) : null}
 		</section>
 	);

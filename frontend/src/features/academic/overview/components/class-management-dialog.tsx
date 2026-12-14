@@ -3,7 +3,7 @@ import { useAcademicTerminology } from "@/features/academic/terminology";
 
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Trash2, UserMinus, UsersRound } from "lucide-react";
+import { Plus, UserMinus, UsersRound } from "lucide-react";
 import { ConfirmationDialog } from "@/components/shared/confirmation-dialog";
 import { ModalDialog } from "@/components/shared/modal-dialog";
 import { Button } from "@/components/ui/button";
@@ -34,9 +34,7 @@ export function ClassManagementDialog({
 	const [addingTeacher, setAddingTeacher] = useState(false);
 	const [endingAssignmentId, setEndingAssignmentId] = useState<string | null>(null);
 	const [updatingStatus, setUpdatingStatus] = useState(false);
-	const [deletingClass, setDeletingClass] = useState(false);
 	const [assignmentToEnd, setAssignmentToEnd] = useState<TeacherAssignment | null>(null);
-	const [deleteConfirmationOpen, setDeleteConfirmationOpen] = useState(false);
 	const staff = useQuery({
 		queryKey: ["staff", "assignment-options"],
 		queryFn: () => api<{ items: StaffMember[] }>("/staff?limit=100"),
@@ -110,22 +108,6 @@ export function ClassManagementDialog({
 			);
 		} finally {
 			setUpdatingStatus(false);
-		}
-	}
-
-	async function removeClass() {
-		if (deletingClass) return;
-		setDeletingClass(true);
-		try {
-			await api(`/academic/class-groups/${period.class_group_id}`, { method: "DELETE" });
-			await queryClient.invalidateQueries({ queryKey: ["academic", "class-periods"] });
-			setDeleteConfirmationOpen(false);
-			onClose();
-		} catch (reason) {
-			setError(reason instanceof Error ? reason.message : term("Kelas tidak dapat dihapus."));
-		} finally {
-			setDeletingClass(false);
-			setDeleteConfirmationOpen(false);
 		}
 	}
 
@@ -261,25 +243,11 @@ export function ClassManagementDialog({
 				</section>
 
 				{error ? <p className="mt-3 text-sm text-red-700">{error}</p> : null}
-				<section className="mt-6 flex flex-col gap-3 border-t border-red-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
-					<div>
-						<h3 className="text-sm font-semibold text-red-800">Tindakan berisiko</h3>
-						<p className="mt-1 text-sm text-slate-500">
-							{term(
-								"\n\t\t\t\t\t\t\tHapus kelas hanya jika kelas ini tidak lagi diperlukan.\n\t\t\t\t\t\t",
-							)}
-						</p>
-					</div>
-					<Button
-						type="button"
-						variant="danger"
-						className="shrink-0"
-						onClick={() => setDeleteConfirmationOpen(true)}
-					>
-						<Trash2 className="size-4" />
-						{term("\n\t\t\t\t\t\tHapus kelas\n\t\t\t\t\t")}
+				<div className="mt-6 flex justify-end border-t border-slate-100 pt-4">
+					<Button type="button" variant="secondary" onClick={onClose}>
+						Tutup
 					</Button>
-				</section>
+				</div>
 			</ModalDialog>
 			<ConfirmationDialog
 				open={Boolean(assignmentToEnd)}
@@ -292,18 +260,6 @@ export function ClassManagementDialog({
 				onConfirm={() => {
 					if (assignmentToEnd) void endAssignment(assignmentToEnd.id);
 				}}
-			/>
-			<ConfirmationDialog
-				open={deleteConfirmationOpen}
-				title={`Hapus ${name}?`}
-				description={term(
-					"Kelas yang sudah memiliki penempatan murid atau riwayat akademik tidak dapat dihapus.",
-				)}
-				confirmLabel={term("Hapus kelas")}
-				confirmVariant="danger"
-				pending={deletingClass}
-				onCancel={() => setDeleteConfirmationOpen(false)}
-				onConfirm={() => void removeClass()}
 			/>
 		</>
 	);

@@ -1,5 +1,5 @@
 import { useAcademicTerminology } from "@/features/academic/terminology";
-import { Plus } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { ClassPeriod } from "../types";
@@ -11,6 +11,7 @@ export function ClassTable({
 	hasActiveYear,
 	onAdd,
 	onManage,
+	onDelete,
 }: {
 	canManage: boolean;
 	periods?: ClassPeriod[];
@@ -18,6 +19,7 @@ export function ClassTable({
 	hasActiveYear: boolean;
 	onAdd: () => void;
 	onManage: (period: ClassPeriod) => void;
+	onDelete: (period: ClassPeriod) => void;
 }) {
 	const { term } = useAcademicTerminology();
 	return (
@@ -52,7 +54,7 @@ export function ClassTable({
 								<col className="w-[34%]" />
 								<col className="w-[12%]" />
 								<col className="w-[15%]" />
-								{canManage ? <col className="w-[8rem]" /> : null}
+								{canManage ? <col className="w-[11rem]" /> : null}
 							</colgroup>
 							<thead className="bg-[#f4f4ed] text-xs font-bold uppercase tracking-[0.12em] text-[#637065]">
 								<tr>
@@ -107,6 +109,14 @@ export function ClassTable({
 												>
 													Kelola
 												</Button>
+												<Button
+													variant="ghost"
+													className="min-h-9 px-3 text-red-700 hover:bg-red-50 hover:text-red-800"
+													onClick={() => onDelete(period)}
+													aria-label={`${term("Hapus kelas")} ${period.name}`}
+												>
+													<Trash2 size={15} /> Hapus
+												</Button>
 											</td>
 										) : null}
 									</tr>
@@ -146,13 +156,23 @@ export function ClassTable({
 									<div className="mt-3 flex items-center justify-between border-t border-[#edf0e8] pt-3">
 										<p className="text-xs text-[#637065]">{period.student_count || 0} murid</p>
 										{canManage ? (
-											<Button
-												variant="ghost"
-												className="min-h-9 px-3"
-												onClick={() => onManage(period)}
-											>
-												Kelola
-											</Button>
+											<div className="flex items-center gap-1">
+												<Button
+													variant="ghost"
+													className="min-h-9 px-3"
+													onClick={() => onManage(period)}
+												>
+													Kelola
+												</Button>
+												<Button
+													variant="ghost"
+													className="min-h-9 px-3 text-red-700 hover:bg-red-50 hover:text-red-800"
+													onClick={() => onDelete(period)}
+													aria-label={`${term("Hapus kelas")} ${period.name}`}
+												>
+													<Trash2 size={15} /> Hapus
+												</Button>
+											</div>
 										) : null}
 									</div>
 								</article>

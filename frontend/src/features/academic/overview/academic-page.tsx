@@ -8,6 +8,9 @@ import { TerminologySetting } from "./components/terminology-setting";
 import { ActiveYearCard } from "./components/active-year-card";
 import { ClassFormModal } from "./components/class-form-modal";
 import { ClassManagementDialog } from "./components/class-management-dialog";
+import { ClassDeleteDialog } from "./components/class-delete-dialog";
+import { useState } from "react";
+import type { ClassPeriod } from "./types";
 import { ClassTable } from "./components/class-table";
 import { YearFormModal } from "./components/year-form-modal";
 import { YearSwitchModal } from "./components/year-switch-modal";
@@ -15,6 +18,7 @@ import { useAcademicPage } from "./hooks/use-academic-page";
 
 export function AcademicPage() {
 	const page = useAcademicPage();
+	const [deletingPeriod, setDeletingPeriod] = useState<ClassPeriod | null>(null);
 	const session = useQuery(authSessionQueryOptions);
 	const canManage = session.data?.role === "SCHOOL_ADMIN";
 	const activeYear = page.years.activeYear;
@@ -38,6 +42,7 @@ export function AcademicPage() {
 				hasActiveYear={Boolean(activeYear)}
 				onAdd={() => page.setClassFormOpen(true)}
 				onManage={page.setManagedPeriod}
+				onDelete={setDeletingPeriod}
 			/>
 			{canManage && page.isYearFormOpen && (
 				<YearFormModal onClose={() => page.setYearFormOpen(false)} onSubmit={page.submitYear} />
@@ -64,6 +69,9 @@ export function AcademicPage() {
 					period={page.managedPeriod}
 					onClose={() => page.setManagedPeriod(null)}
 				/>
+			)}
+			{canManage && deletingPeriod && (
+				<ClassDeleteDialog period={deletingPeriod} onClose={() => setDeletingPeriod(null)} />
 			)}
 		</>
 	);

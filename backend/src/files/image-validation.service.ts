@@ -34,7 +34,7 @@ const limitsByPurpose: Record<ImagePurpose, ImageLimits> = {
   },
   STUDENT_PHOTO: {
     acceptedTypes: new Set(["image/jpeg", "image/png", "image/webp"]),
-    maxBytes: 5 * 1024 * 1024,
+    maxBytes: 2 * 1024 * 1024,
     maxWidth: 4096,
     maxHeight: 4096,
     maxPixels: 12_000_000,
@@ -81,7 +81,9 @@ export class ImageValidationService {
       throw new BadRequestException("File gambar tidak boleh kosong.");
     if (input.body.length > limits.maxBytes)
       throw new BadRequestException(
-        input.purpose === "SCHOOL_LOGO"
+        input.purpose === "STUDENT_PHOTO"
+          ? "Ukuran foto murid maksimal 2 MB setelah disesuaikan."
+          : input.purpose === "SCHOOL_LOGO"
           ? "Ukuran logo maksimal 2 MB."
           : "Ukuran foto maksimal 5 MB.",
       );
@@ -118,7 +120,7 @@ export class ImageValidationService {
             : "Dimensi foto terlalu besar. Maksimal 4096 × 4096 piksel.",
         );
 
-      const normalized = await source
+      const resized = source
         .rotate()
         .resize({
           width: input.purpose === "STUDENT_PHOTO" ? 1200 : input.purpose === "SCHOOL_LOGO" ? 1600 : 2400,
@@ -126,9 +128,15 @@ export class ImageValidationService {
           fit: "inside",
           withoutEnlargement: true,
         })
-        .flatten({ background: "#ffffff" })
+        .flatten({ background: "#ffffff" });
+      let normalized = await resized.clone()
         .jpeg({ mozjpeg: true, progressive: true, quality: input.purpose === "STUDENT_PHOTO" ? 85 : 88 })
         .toBuffer();
+      if (input.purpose === "STUDENT_PHOTO" && normalized.length > limits.maxBytes) {
+        normalized = await resized.clone().jpeg({ mozjpeg: true, progressive: true, quality: 70 }).toBuffer();
+        if (normalized.length > limits.maxBytes)
+          throw new BadRequestException("Foto tidak dapat disesuaikan hingga maksimal 2 MB.");
+      }
 
       const result = {
         body: normalized,

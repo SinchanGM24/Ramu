@@ -1,9 +1,74 @@
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import test from "node:test";
 import { chromium, type BrowserContext, type Page } from "playwright";
+import sharp from "sharp";
 
 const baseUrl = process.env.RAMU_TEST_WEB_URL || "http://localhost:3001";
 const roles = ["SCHOOL_ADMIN", "TEACHER", "PRINCIPAL"] as const;
+
+test(
+	"foto besar dipotong dan tindakan hapus kelompok memiliki dialog terpisah",
+	{ timeout: 120_000 },
+	async () => {
+		const browser = await chromium.launch({
+			headless: true,
+			executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined,
+		});
+		const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+		try {
+			await mockApi(context, "SCHOOL_ADMIN", []);
+			let upload: Buffer | null = null;
+			await context.route("**/api/students/murid-contoh/photo", async (route) => {
+				if (route.request().method() !== "POST") return route.fulfill({ status: 404 });
+				upload = route.request().postDataBuffer();
+				return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+			});
+			const page = await context.newPage();
+			await page.goto(`${baseUrl}/app/academic/students/murid-contoh`);
+			await page.getByRole("heading", { name: "Profil Alya Putri" }).waitFor();
+			const source = await sharp(randomBytes(1500 * 1500 * 3), {
+				raw: { width: 1500, height: 1500, channels: 3 },
+			})
+				.png()
+				.toBuffer();
+			assert.ok(source.length > 2 * 1024 * 1024);
+			await page
+				.getByLabel("Pilih foto murid")
+				.setInputFiles({ name: "foto.png", mimeType: "image/png", buffer: source });
+			const crop = page.getByRole("dialog", { name: "Sesuaikan foto murid" });
+			await crop.getByRole("button", { name: "Simpan foto" }).waitFor({ state: "visible" });
+			await crop.getByLabel("Ukuran foto").fill("2");
+			await crop.getByRole("application").focus();
+			await page.keyboard.press("ArrowRight");
+			await crop.getByRole("button", { name: "Simpan foto" }).click();
+			await page.getByText("Foto murid tersimpan.").waitFor();
+			assert.ok(upload && upload.length < 2 * 1024 * 1024);
+			assert.ok(upload.includes(Buffer.from([0xff, 0xd8, 0xff])));
+			await page.goto(`${baseUrl}/app/academic`);
+			await page
+				.getByRole("button", { name: "Kelola", exact: true })
+				.filter({ visible: true })
+				.first()
+				.click();
+			const management = page.getByRole("dialog");
+			assert.equal(await management.getByText("Tindakan berisiko").count(), 0);
+			await management.getByRole("button", { name: "Tutup", exact: true }).click();
+			await page
+				.getByRole("button", { name: /Hapus.*Kelompok Apel/ })
+				.filter({ visible: true })
+				.first()
+				.click();
+			await page
+				.getByRole("dialog", { name: "Tindakan berisiko" })
+				.getByRole("button", { name: "Batal" })
+				.click();
+		} finally {
+			await context.close();
+			await browser.close();
+		}
+	},
+);
 
 test("kontrol murid dan akademik mengikuti izin peran", { timeout: 120_000 }, async () => {
 	const browser = await chromium.launch({
