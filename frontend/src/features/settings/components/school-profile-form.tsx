@@ -1,8 +1,31 @@
 import { Building2, ImageUp } from "lucide-react";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { SchoolZoneClock } from "./school-zone-clock";
+
+const indonesianZones: Record<string, string> = {
+	"Asia/Jakarta": "WIB",
+	"Asia/Makassar": "WITA",
+	"Asia/Jayapura": "WIT",
+};
+
+function timeZoneLabel(zone: string, at: Date | null) {
+	const abbreviation = indonesianZones[zone];
+	if (!at) return abbreviation ? `${zone} (${abbreviation})` : zone;
+	try {
+		const offset = new Intl.DateTimeFormat("en-US", {
+			timeZone: zone,
+			timeZoneName: "longOffset",
+		})
+			.formatToParts(at)
+			.find((part) => part.type === "timeZoneName")?.value;
+		const utcOffset = offset === "GMT" ? "UTC+00:00" : offset?.replace("GMT", "UTC");
+		return `${zone} (${[abbreviation, utcOffset].filter(Boolean).join(", ")})`;
+	} catch {
+		return zone;
+	}
+}
 
 type SchoolProfileFormProps = {
 	address: string;
@@ -41,27 +64,37 @@ export function SchoolProfileForm({
 }: SchoolProfileFormProps) {
 	const [deviceZone, setDeviceZone] = useState("");
 	const [supported, setSupported] = useState<string[]>([]);
+	const [offsetDate, setOffsetDate] = useState<Date | null>(null);
 	useEffect(() => {
 		setDeviceZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
+		setOffsetDate(new Date());
+		const timer = window.setInterval(() => setOffsetDate(new Date()), 60_000);
 		setSupported(
 			(
 				Intl as typeof Intl & { supportedValuesOf?: (key: "timeZone") => string[] }
 			).supportedValuesOf?.("timeZone") ?? [],
 		);
+		return () => window.clearInterval(timer);
 	}, []);
-	const timeZones = [
-		...new Set(
+	const timeZones = useMemo(
+		() =>
 			[
-				"Asia/Makassar",
-				"Asia/Jakarta",
-				"Asia/Jayapura",
-				"UTC",
-				timeZone,
-				deviceZone,
-				...supported,
-			].filter(Boolean),
-		),
-	].sort();
+				...new Set(
+					[
+						"Asia/Makassar",
+						"Asia/Jakarta",
+						"Asia/Jayapura",
+						"UTC",
+						timeZone,
+						deviceZone,
+						...supported,
+					].filter(Boolean),
+				),
+			]
+				.sort()
+				.map((zone) => ({ value: zone, label: timeZoneLabel(zone, offsetDate) })),
+		[timeZone, deviceZone, supported, offsetDate],
+	);
 	return (
 		<form
 			onSubmit={(event) => {
@@ -104,8 +137,8 @@ export function SchoolProfileForm({
 							className="mt-1.5 w-full rounded-xl border border-[#dfe3d9] bg-[#fffefa] px-3 py-3 font-normal text-[#17251b]"
 						>
 							{timeZones.map((zone) => (
-								<option key={zone} value={zone}>
-									{zone}
+								<option key={zone.value} value={zone.value}>
+									{zone.label}
 								</option>
 							))}
 						</select>
