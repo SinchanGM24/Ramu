@@ -18,11 +18,11 @@ export function StaffDirectoryTable({
 			<div className="mt-5 hidden overflow-hidden rounded-xl border border-[#e5e7dc] bg-[#fffefa] md:block">
 				<table className="w-full table-fixed text-left text-sm">
 					<colgroup>
-						<col className="w-[30%]" />
-						<col className="w-[23%]" />
-						<col className="w-[16%]" />
-						<col className="w-[15%]" />
-						<col className="w-[9rem]" />
+						<col className="w-[calc(35%_-_4.2rem)]" />
+						<col className="w-[calc(25%_-_3rem)]" />
+						<col className="w-[calc(20%_-_2.4rem)]" />
+						<col className="w-[calc(20%_-_2.4rem)]" />
+						<col className="w-[12rem]" />
 					</colgroup>
 					<thead className="bg-[#f3f5ef] text-xs font-bold uppercase tracking-[0.08em] text-[#667168]">
 						<tr>
@@ -69,17 +69,23 @@ export function StaffDirectoryTable({
 									</span>
 								</td>
 								<td className="px-4 py-3.5 text-right">
-									<Button variant="ghost" className="min-h-9 px-3" onClick={() => onEdit(account)}>
-										<Edit3 size={15} />
-										Edit
-									</Button>
-									<Button
-										variant="ghost"
-										className="min-h-9 px-3 text-red-700"
-										onClick={() => onRemove(account)}
-									>
-										<Trash2 size={15} /> Hapus
-									</Button>
+									<div className="flex flex-nowrap items-center justify-end">
+										<Button
+											variant="ghost"
+											className="min-h-9 px-3"
+											onClick={() => onEdit(account)}
+										>
+											<Edit3 size={15} />
+											Edit
+										</Button>
+										<Button
+											variant="ghost"
+											className="min-h-9 px-3 text-red-700"
+											onClick={() => onRemove(account)}
+										>
+											<Trash2 size={15} /> Hapus
+										</Button>
+									</div>
 								</td>
 							</tr>
 						))}
@@ -118,22 +124,24 @@ export function StaffDirectoryTable({
 								{account.is_active ? "Aktif" : "Nonaktif"}
 							</span>
 						</div>
-						<div className="mt-3 flex items-center justify-between border-t border-[#edf0e8] pt-3">
+						<div className="mt-3 flex flex-col gap-2 border-t border-[#edf0e8] pt-3">
 							<div className="text-xs text-[#566258]">
 								<p>{roleName(account.role)}</p>
 								<p className="mt-1">{account.phone || "Nomor telepon belum diisi"}</p>
 							</div>
-							<Button variant="ghost" className="min-h-9 px-3" onClick={() => onEdit(account)}>
-								<Edit3 size={15} />
-								Edit
-							</Button>
-							<Button
-								variant="ghost"
-								className="min-h-9 px-3 text-red-700"
-								onClick={() => onRemove(account)}
-							>
-								<Trash2 size={15} /> Hapus
-							</Button>
+							<div className="flex flex-nowrap items-center justify-end">
+								<Button variant="ghost" className="min-h-9 px-3" onClick={() => onEdit(account)}>
+									<Edit3 size={15} />
+									Edit
+								</Button>
+								<Button
+									variant="ghost"
+									className="min-h-9 px-3 text-red-700"
+									onClick={() => onRemove(account)}
+								>
+									<Trash2 size={15} /> Hapus
+								</Button>
+							</div>
 						</div>
 					</article>
 				))}

@@ -28,6 +28,7 @@ const staffSchema = z.object({
 const updateSchema = z
   .object({
     name: z.string().trim().min(2).max(120).optional(),
+    email: z.string().trim().email().max(320).optional(),
     role: z.enum(["TEACHER", "PRINCIPAL"]).optional(),
     phone: z.string().trim().max(40).optional(),
     isActive: z.boolean().optional(),
@@ -36,6 +37,7 @@ const updateSchema = z
   .refine(
     (value) =>
       value.name !== undefined ||
+      value.email !== undefined ||
       value.role !== undefined ||
       value.phone !== undefined ||
       value.isActive !== undefined ||
@@ -124,57 +126,103 @@ export class StaffController {
   ) {
     const actor = this.auth.require(request, ["SCHOOL_ADMIN"]);
     const input = updateSchema.parse(body);
-    return this.db.transaction(async (c) => {
-      const member = (
-        await c.query(
-          "SELECT user_id,role FROM school_memberships WHERE user_id=$1 AND school_id=$2",
-          [userId, actor.schoolId],
+    try {
+      return await this.db.transaction(async (c) => {
+        const member = (
+          await c.query(
+            "SELECT membership.user_id,membership.role,account.email FROM school_memberships membership JOIN users account ON account.id=membership.user_id WHERE membership.user_id=$1 AND membership.school_id=$2 FOR UPDATE OF account",
+            [userId, actor.schoolId],
+          )
+        ).rows[0];
+        if (!member || member.role === "SCHOOL_ADMIN")
+          throw new NotFoundException("Akun staf tidak ditemukan.");
+        const emailChanged =
+          input.email !== undefined &&
+          input.email.toLowerCase() !== member.email.toLowerCase();
+        if (emailChanged) {
+          // The membership policy permits reading the selected user's memberships.
+          // Set this only after verifying the target belongs to the actor's school.
+          await c.query("SELECT set_config('app.user_id', $1, true)", [userId]);
+          const shared = await c.query(
+            "SELECT 1 FROM school_memberships WHERE user_id=$1 AND school_id<>$2 LIMIT 1",
+            [userId, actor.schoolId],
+          );
+          await c.query("SELECT set_config('app.user_id', '', true)");
+          const platform = await c.query(
+            "SELECT 1 FROM platform_administrators WHERE user_id=$1",
+            [userId],
+          );
+          if (shared.rowCount || platform.rowCount)
+            throw new ConflictException(
+              "Email akun yang digunakan di sekolah lain atau untuk administrasi platform tidak dapat diubah di sini.",
+            );
+          const exists = await c.query(
+            "SELECT 1 FROM users WHERE lower(email)=lower($1) AND id<>$2",
+            [input.email, userId],
+          );
+          if (exists.rowCount)
+            throw new ConflictException("Email tersebut sudah digunakan.");
+        }
+        if (input.isActive !== undefined)
+          await c.query(
+            "UPDATE school_memberships SET is_active=$3,deactivated_at=CASE WHEN $3 THEN NULL ELSE now() END WHERE user_id=$1 AND school_id=$2",
+            [userId, actor.schoolId, input.isActive],
+          );
+        if (input.role)
+          await c.query(
+            "UPDATE school_memberships SET role=$3 WHERE user_id=$1 AND school_id=$2 AND role <> 'SCHOOL_ADMIN'",
+            [userId, actor.schoolId, input.role],
+          );
+        if (
+          input.name ||
+          input.password ||
+          input.phone !== undefined ||
+          emailChanged
         )
-      ).rows[0];
-      if (!member || member.role === "SCHOOL_ADMIN")
-        throw new NotFoundException("Akun staf tidak ditemukan.");
-      if (input.isActive !== undefined)
-        await c.query(
-          "UPDATE school_memberships SET is_active=$3,deactivated_at=CASE WHEN $3 THEN NULL ELSE now() END WHERE user_id=$1 AND school_id=$2",
-          [userId, actor.schoolId, input.isActive],
-        );
-      if (input.role)
-        await c.query(
-          "UPDATE school_memberships SET role=$3 WHERE user_id=$1 AND school_id=$2 AND role <> 'SCHOOL_ADMIN'",
-          [userId, actor.schoolId, input.role],
-        );
-      if (input.name || input.password || input.phone !== undefined)
-        await c.query(
-          "UPDATE users SET name=COALESCE($2,name),phone=COALESCE($3,phone),password_hash=COALESCE($4,password_hash),updated_at=now() WHERE id=$1",
-          [
-            userId,
-            input.name ?? null,
-            input.phone ?? null,
-            input.password
-              ? await this.auth.hashPassword(input.password)
-              : null,
-          ],
-        );
-      if (input.password) await this.auth.revokeAllUserSessions(userId, c);
-      await this.audit.record(
-        {
-          schoolId: actor.schoolId,
-          actorUserId: actor.userId,
-          action: "staff.updated",
-          entityType: "user",
-          entityId: userId,
-          metadata: {
-            nameChanged: Boolean(input.name),
-            roleChanged: Boolean(input.role),
-            phoneChanged: input.phone !== undefined,
-            isActive: input.isActive,
-            passwordReset: Boolean(input.password),
+          await c.query(
+            "UPDATE users SET name=COALESCE($2,name),phone=COALESCE($3,phone),password_hash=COALESCE($4,password_hash),email=COALESCE(lower($5),email),updated_at=now() WHERE id=$1",
+            [
+              userId,
+              input.name ?? null,
+              input.phone ?? null,
+              input.password
+                ? await this.auth.hashPassword(input.password)
+                : null,
+              emailChanged ? input.email : null,
+            ],
+          );
+        if (input.password || emailChanged)
+          await this.auth.revokeAllUserSessions(userId, c);
+        await this.audit.record(
+          {
+            schoolId: actor.schoolId,
+            actorUserId: actor.userId,
+            action: "staff.updated",
+            entityType: "user",
+            entityId: userId,
+            metadata: {
+              nameChanged: Boolean(input.name),
+              roleChanged: Boolean(input.role),
+              phoneChanged: input.phone !== undefined,
+              isActive: input.isActive,
+              passwordReset: Boolean(input.password),
+              emailChanged,
+            },
           },
-        },
-        c,
-      );
-      return { ok: true };
-    }, actor.schoolId);
+          c,
+        );
+        return { ok: true };
+      }, actor.schoolId);
+    } catch (error) {
+      if (
+        typeof error === "object" &&
+        error !== null &&
+        "code" in error &&
+        error.code === "23505"
+      )
+        throw new ConflictException("Email tersebut sudah digunakan.");
+      throw error;
+    }
   }
   @Delete(":userId") async remove(
     @Req() request: FastifyRequest,

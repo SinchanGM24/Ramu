@@ -41,6 +41,7 @@ export function StaffPage() {
 		if (saving) return;
 		const form = event.currentTarget;
 		const data = new FormData(form);
+		setError("");
 		setSaving(true);
 		try {
 			await api("/staff", {
@@ -66,12 +67,14 @@ export function StaffPage() {
 		event.preventDefault();
 		if (!editing || saving) return;
 		const data = new FormData(event.currentTarget);
+		setError("");
 		setSaving(true);
 		try {
 			await api(`/staff/${editing.id}`, {
 				method: "PATCH",
 				body: JSON.stringify({
 					name: data.get("name"),
+					email: data.get("email"),
 					phone: data.get("phone") || undefined,
 					role: data.get("role"),
 					isActive: data.get("isActive") === "true",
@@ -107,7 +110,7 @@ export function StaffPage() {
 			<PageHeader
 				eyebrow="Pengaturan sekolah"
 				title="Kelola akun"
-				description="Buat dan perbarui nama, peran, kata sandi, serta status akun sekolah."
+				description="Buat dan perbarui nama, email, peran, kata sandi, serta status akun sekolah."
 				action={
 					<Button
 						onClick={() => {
@@ -120,7 +123,7 @@ export function StaffPage() {
 					</Button>
 				}
 			/>
-			{error && (
+			{error && !creating && !editing && (
 				<p className="mb-5 rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
 					{error}
 				</p>
@@ -158,7 +161,10 @@ export function StaffPage() {
 					</label>
 					<StaffDirectoryTable
 						accounts={staff.data?.items}
-						onEdit={setEditing}
+						onEdit={(account) => {
+							setError("");
+							setEditing(account);
+						}}
 						onRemove={setRemoving}
 					/>
 					<PaginationControls
@@ -170,13 +176,25 @@ export function StaffPage() {
 				</div>
 			</Card>
 			{creating && (
-				<StaffFormDialog pending={saving} onClose={() => setCreating(false)} onSubmit={create} />
+				<StaffFormDialog
+					pending={saving}
+					error={error}
+					onClose={() => {
+						setCreating(false);
+						setError("");
+					}}
+					onSubmit={create}
+				/>
 			)}
 			{editing && (
 				<StaffFormDialog
 					editing={editing}
 					pending={saving}
-					onClose={() => setEditing(null)}
+					error={error}
+					onClose={() => {
+						setEditing(null);
+						setError("");
+					}}
 					onSubmit={update}
 				/>
 			)}

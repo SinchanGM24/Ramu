@@ -50,11 +50,11 @@ export function ClassTable({
 					<div className="mt-5 hidden overflow-hidden rounded-2xl border border-[#e2e4da] md:block">
 						<table className="w-full table-fixed text-left text-sm">
 							<colgroup>
-								<col className="w-[24%]" />
-								<col className="w-[34%]" />
-								<col className="w-[12%]" />
-								<col className="w-[15%]" />
-								{canManage ? <col className="w-[11rem]" /> : null}
+								<col className={canManage ? "w-[calc(30%_-_3.6rem)]" : "w-[28%]"} />
+								<col className={canManage ? "w-[calc(35%_-_4.2rem)]" : "w-[38%]"} />
+								<col className={canManage ? "w-[calc(15%_-_1.8rem)]" : "w-[15%]"} />
+								<col className={canManage ? "w-[calc(20%_-_2.4rem)]" : "w-[19%]"} />
+								{canManage ? <col className="w-[12rem]" /> : null}
 							</colgroup>
 							<thead className="bg-[#f4f4ed] text-xs font-bold uppercase tracking-[0.12em] text-[#637065]">
 								<tr>
@@ -102,21 +102,23 @@ export function ClassTable({
 										</td>
 										{canManage ? (
 											<td className="px-4 py-4 text-right">
-												<Button
-													variant="ghost"
-													className="min-h-9 px-3"
-													onClick={() => onManage(period)}
-												>
-													Kelola
-												</Button>
-												<Button
-													variant="ghost"
-													className="min-h-9 px-3 text-red-700 hover:bg-red-50 hover:text-red-800"
-													onClick={() => onDelete(period)}
-													aria-label={`${term("Hapus kelas")} ${period.name}`}
-												>
-													<Trash2 size={15} /> Hapus
-												</Button>
+												<div className="flex flex-nowrap items-center justify-end">
+													<Button
+														variant="ghost"
+														className="min-h-9 px-3"
+														onClick={() => onManage(period)}
+													>
+														Kelola
+													</Button>
+													<Button
+														variant="ghost"
+														className="min-h-9 px-3 text-red-700 hover:bg-red-50 hover:text-red-800"
+														onClick={() => onDelete(period)}
+														aria-label={`${term("Hapus kelas")} ${period.name}`}
+													>
+														<Trash2 size={15} /> Hapus
+													</Button>
+												</div>
 											</td>
 										) : null}
 									</tr>

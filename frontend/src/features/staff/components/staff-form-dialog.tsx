@@ -12,11 +12,13 @@ export function StaffFormDialog({
 	onClose,
 	onSubmit,
 	pending = false,
+	error,
 }: {
 	editing?: StaffMember | null;
 	onClose: () => void;
 	onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 	pending?: boolean;
+	error?: string;
 }) {
 	const [isActive, setIsActive] = useState(editing?.is_active ?? true);
 	const creating = !editing;
@@ -55,19 +57,24 @@ export function StaffFormDialog({
 						className={`${inputClass} mt-1`}
 					/>
 				</label>
-				{creating && (
-					<label className="block text-sm font-semibold">
-						Email
-						<input
-							required
-							name="email"
-							type="email"
-							autoComplete="off"
-							placeholder="email@sekolah.id"
-							className={`${inputClass} mt-1`}
-						/>
-					</label>
-				)}
+				<label className="block text-sm font-semibold">
+					Email
+					<input
+						required
+						name="email"
+						type="email"
+						maxLength={320}
+						defaultValue={editing?.email}
+						autoComplete="off"
+						placeholder="email@sekolah.id"
+						className={`${inputClass} mt-1`}
+					/>
+					{!creating && (
+						<span className="mt-1 block text-xs font-normal text-slate-500">
+							Jika email berubah, akun akan keluar dari sesi yang sedang aktif.
+						</span>
+					)}
+				</label>
 				<label className="block text-sm font-semibold">
 					Nomor telepon
 					{creating && (
@@ -131,6 +138,11 @@ export function StaffFormDialog({
 						/>
 					</div>
 				)}
+				{error ? (
+					<p role="alert" className="text-sm text-red-700">
+						{error}
+					</p>
+				) : null}
 				<div className="flex justify-end gap-2 border-t border-[#e7e9df] pt-4">
 					<Button type="button" variant="ghost" disabled={pending} onClick={onClose}>
 						Batal
