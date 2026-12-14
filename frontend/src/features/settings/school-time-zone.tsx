@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { authSessionQueryOptions } from "@/features/auth/session";
 import { api } from "@/lib/api";
 import { DOMICILE_TIME_ZONE } from "@/lib/local-date";
+import { SchoolLoading } from "./components/school-loading";
 
 export type CurrentSchool = {
 	id: string;
@@ -31,12 +32,7 @@ export function SchoolTimeZoneProvider({ children }: { children: ReactNode }) {
 		enabled: canLoadSchool,
 		staleTime: 60_000,
 	});
-	if (session.isPending || (canLoadSchool && school.isPending))
-		return (
-			<p role="status" className="p-6">
-				Memuat pengaturan sekolah…
-			</p>
-		);
+	if (session.isPending || (canLoadSchool && school.isPending)) return <SchoolLoading />;
 	if (canLoadSchool && school.isError)
 		return (
 			<div className="p-6">

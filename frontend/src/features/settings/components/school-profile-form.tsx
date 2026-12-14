@@ -2,6 +2,7 @@ import { Building2, ImageUp } from "lucide-react";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
+import { SchoolZoneClock } from "./school-zone-clock";
 
 type SchoolProfileFormProps = {
 	address: string;
@@ -93,23 +94,26 @@ export function SchoolProfileForm({
 						placeholder="Contoh: 021-12345678"
 					/>
 				</label>
-				<label className="block text-sm font-semibold text-[#35443a] md:col-span-2">
-					Zona waktu sekolah
-					<select
-						value={timeZone}
-						disabled={!editable || saving}
-						onChange={(event) => onTimeZoneChange(event.target.value)}
-						className="mt-1.5 w-full rounded-xl border border-[#dfe3d9] bg-[#fffefa] px-3 py-3 font-normal text-[#17251b]"
-					>
-						{timeZones.map((zone) => (
-							<option key={zone} value={zone}>
-								{zone}
-							</option>
-						))}
-					</select>
-					<span className="mt-1 block text-xs font-normal text-[#68746a]">
-						Zona ini digunakan untuk waktu dan batas tanggal seluruh sekolah.
-					</span>
+				<div className="md:col-span-2">
+					<label className="block text-sm font-semibold text-[#35443a]">
+						Zona waktu sekolah
+						<select
+							value={timeZone}
+							disabled={!editable || saving}
+							onChange={(event) => onTimeZoneChange(event.target.value)}
+							className="mt-1.5 w-full rounded-xl border border-[#dfe3d9] bg-[#fffefa] px-3 py-3 font-normal text-[#17251b]"
+						>
+							{timeZones.map((zone) => (
+								<option key={zone} value={zone}>
+									{zone}
+								</option>
+							))}
+						</select>
+						<span className="mt-1 block text-xs font-normal text-[#68746a]">
+							Zona ini digunakan untuk waktu dan batas tanggal seluruh sekolah.
+						</span>
+					</label>
+					<SchoolZoneClock timeZone={timeZone} />
 					{editable && deviceZone ? (
 						<button
 							type="button"
@@ -119,7 +123,7 @@ export function SchoolProfileForm({
 							Gunakan zona waktu perangkat ({deviceZone})
 						</button>
 					) : null}
-				</label>
+				</div>
 				<label className="block text-sm font-semibold text-[#35443a] md:col-span-2">
 					Alamat sekolah
 					<textarea

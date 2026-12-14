@@ -1,0 +1,11 @@
+@keyframes wreath-rotate {
+	to {
+		transform: translateX(-50%) rotate(360deg);
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.wreath {
+		animation: wreath-rotate 9s linear infinite;
+	}
+}
