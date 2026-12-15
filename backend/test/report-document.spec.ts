@@ -81,6 +81,7 @@ describe("shared report document", () => {
     for (const value of ["Budi", "Guru", "Sari", "Jalan Melati", "Suka", "Bandung", "Jawa Barat", "08123456789"]) expect(html).toContain(value);
     expect(html).not.toContain("Kontak pengiriman");
     expect(html).toContain("Nama orang tua/wali");
+    expect(html).toContain('</dd></div></dl><dl class="identity"><div><dt>Nama orang tua/wali</dt>');
     expect(renderReportDocument({ student: { parent_identity: { fatherName: "Budi", motherName: "Sari" } } })).toContain("Budi, Sari");
     expect(renderReportDocument({ student: { parent_identity: {} }, guardians: [{ name: "Kontak pengiriman" }] })).not.toContain("Kontak pengiriman");
   });
