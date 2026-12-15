@@ -132,6 +132,9 @@ function ReportPreviewContent({ id }: { id: string }) {
 			</div>
 			<article className="mx-auto max-w-5xl bg-white p-5 shadow-soft print:max-w-none print:p-0 print:shadow-none sm:p-8">
 				<header className="border-b-2 border-slate-700 pb-4 text-center">
+					<ReportStudentPhotoFrame
+						photoUrl={data.report.student_has_photo ? `${API_URL}/api/reports/${id}/photo` : null}
+					/>
 					<h1 className="text-xl font-bold uppercase">Laporan Perkembangan Anak Didik</h1>
 					<p className="mt-2 text-sm">
 						Nama: <b>{data.report.student_name}</b> · Nomor induk:{" "}
@@ -145,9 +148,6 @@ function ReportPreviewContent({ id }: { id: string }) {
 							? ` / ${data.report.age_min}–${data.report.age_max} tahun`
 							: ""}
 					</p>
-					<ReportStudentPhotoFrame
-						photoUrl={data.report.student_has_photo ? `${API_URL}/api/reports/${id}/photo` : null}
-					/>
 					<ReportGuardians guardians={data.guardians} />
 				</header>
 				<ReportScaleLegend />
