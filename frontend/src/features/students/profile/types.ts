@@ -25,6 +25,7 @@ export type PublishedReport = {
 };
 
 export type ParentIdentity = {
+	parentName?: string;
 	fatherName?: string;
 	motherName?: string;
 	guardianName?: string;

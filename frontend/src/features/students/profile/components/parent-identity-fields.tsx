@@ -5,9 +5,7 @@ export const parentIdentityFields: {
 	label: string;
 	maxLength: number;
 }[] = [
-	{ key: "fatherName", label: "Nama ayah", maxLength: 120 },
-	{ key: "motherName", label: "Nama ibu", maxLength: 120 },
-	{ key: "guardianName", label: "Nama wali", maxLength: 120 },
+	{ key: "parentName", label: "Nama orang tua/wali", maxLength: 500 },
 	{ key: "fatherOccupation", label: "Pekerjaan ayah", maxLength: 120 },
 	{ key: "motherOccupation", label: "Pekerjaan ibu", maxLength: 120 },
 	{ key: "streetAddress", label: "Jalan", maxLength: 500 },
@@ -17,6 +15,15 @@ export const parentIdentityFields: {
 	{ key: "city", label: "Kabupaten/kota", maxLength: 120 },
 	{ key: "province", label: "Provinsi", maxLength: 120 },
 ];
+
+export function parentNameValue(identity?: ParentIdentity) {
+	return (
+		identity?.parentName ??
+		[identity?.fatherName, identity?.motherName, identity?.guardianName]
+			.filter((name) => name?.trim())
+			.join(", ")
+	);
+}
 
 export function ParentIdentityFields({ identity }: { identity?: ParentIdentity }) {
 	return (
@@ -31,7 +38,9 @@ export function ParentIdentityFields({ identity }: { identity?: ParentIdentity }
 					<input
 						name={`parent_${key}`}
 						maxLength={maxLength}
-						defaultValue={identity?.[key] ?? ""}
+						defaultValue={
+							key === "parentName" ? parentNameValue(identity) : (identity?.[key] ?? "")
+						}
 						className="mt-1 w-full rounded-xl border border-[#dfe2d6] bg-white px-3 py-2.5 text-sm outline-none focus:border-brand-500"
 					/>
 				</label>

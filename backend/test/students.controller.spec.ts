@@ -93,10 +93,10 @@ describe("student parent identity", () => {
       return { rowCount: 1, rows: [{ id: "student" }] };
     } }) };
     const controller = new StudentsController(new AuthService({} as never), db as never, { record: async () => undefined } as never);
-    await controller.update(request("SCHOOL_ADMIN"), "student", { name: "Murid", parentIdentity: { fatherName: "Budi", village: "Suka" } });
+    await controller.update(request("SCHOOL_ADMIN"), "student", { name: "Murid", parentIdentity: { parentName: "Budi dan Sari", village: "Suka" } });
     expect(queries[0].sql).toContain("WHERE id=$1 AND school_id=$2");
     expect(queries[0].values.slice(0, 2)).toEqual(["student", "00000000-0000-4000-8000-000000000002"]);
-    expect(JSON.parse(queries[0].values[11] as string)).toEqual({ fatherName: "Budi", village: "Suka" });
+    expect(JSON.parse(queries[0].values[11] as string)).toEqual({ parentName: "Budi dan Sari", village: "Suka" });
   });
   it("rejects an unassigned teacher before changing identity", async () => {
     const queries: string[] = [];

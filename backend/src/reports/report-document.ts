@@ -41,9 +41,12 @@ export function renderReportDocument(report: ReportDocumentData, logoSrc?: strin
   if (student.birth_date && !Number.isNaN(new Date(student.birth_date).getTime())) birthDate = new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeZone: "UTC" }).format(new Date(student.birth_date));
   const hasAgeRange = student.age_min != null && student.age_max != null;
   const groupValue = hasAgeRange ? `${val(student.class_name)} / ${student.age_min}–${student.age_max} tahun` : val(student.class_name);
-  const parentFields = [["Nama ayah", "fatherName"], ["Nama ibu", "motherName"], ["Nama wali", "guardianName"], ["Pekerjaan ayah", "fatherOccupation"], ["Pekerjaan ibu", "motherOccupation"], ["Jalan", "streetAddress"], ["Telepon orang tua/wali", "phone"], ["Desa/kelurahan", "village"], ["Kecamatan", "district"], ["Kabupaten/kota", "city"], ["Provinsi", "province"]];
+  const parentFields = [["Nama orang tua/wali", "parentName"], ["Pekerjaan ayah", "fatherOccupation"], ["Pekerjaan ibu", "motherOccupation"], ["Jalan", "streetAddress"], ["Telepon orang tua/wali", "phone"], ["Desa/kelurahan", "village"], ["Kecamatan", "district"], ["Kabupaten/kota", "city"], ["Provinsi", "province"]];
+  const savedParentIdentity = student.parent_identity;
+  const legacyName = [savedParentIdentity?.fatherName, savedParentIdentity?.motherName, savedParentIdentity?.guardianName].filter(name => name?.trim()).join(", ");
+  const displayParentIdentity: Record<string, string | undefined> | undefined = savedParentIdentity && { ...savedParentIdentity, parentName: savedParentIdentity.parentName ?? legacyName };
   const parentIdentity: [string, string][] = student.parent_identity !== undefined
-    ? parentFields.filter(([, key]) => student.parent_identity?.[key]?.trim()).map(([label, key]) => [label, student.parent_identity![key]!.trim()])
+    ? parentFields.filter(([, key]) => displayParentIdentity?.[key]?.trim()).map(([label, key]) => [label, displayParentIdentity![key]!.trim()])
     : (report.guardians ?? []).filter(g => g.name?.trim()).map((g): [string, string] => [`Nama orang tua/wali${g.relationship?.trim() ? ` (${g.relationship.trim()})` : ""}`, [g.name!.trim(), g.occupation, g.phone].filter(Boolean).join(", ")]);
   const identity: [string, string][] = [["Nama anak didik", val(student.name)], ["Nama panggilan", val(student.nickname)], ["Nomor induk", val(student.student_number)], [hasAgeRange ? `${groupLabel}/Usia` : groupLabel, groupValue], ["Jenis kelamin", student.gender === "MALE" ? "Laki-laki" : student.gender === "FEMALE" ? "Perempuan" : "-"], ["Tempat, tanggal lahir", student.birth_place ? `${student.birth_place}, ${birthDate}` : birthDate], ["Agama", val(student.religion)], ["Anak ke", val(student.child_order)], ["Alamat", val(student.address)], ...parentIdentity];
   const groups = new Map<string, NonNullable<ReportDocumentData["assessments"]>>();

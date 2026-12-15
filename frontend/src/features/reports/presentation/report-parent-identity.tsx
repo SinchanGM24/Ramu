@@ -1,7 +1,11 @@
-import { parentIdentityFields } from "@/features/students/profile/components/parent-identity-fields";
+import {
+	parentIdentityFields,
+	parentNameValue,
+} from "@/features/students/profile/components/parent-identity-fields";
 import type { ParentIdentity } from "@/features/students/profile/types";
 
 export function ReportParentIdentity({ identity }: { identity?: ParentIdentity }) {
+	identity = identity ? { ...identity, parentName: parentNameValue(identity) } : identity;
 	const fields = parentIdentityFields.filter(({ key }) => identity?.[key]?.trim());
 	if (!fields.length) return null;
 	return (

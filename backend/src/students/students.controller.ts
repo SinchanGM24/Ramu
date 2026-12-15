@@ -19,6 +19,7 @@ import { AuthService } from "../auth/auth.service";
 import { DatabaseService } from "../database/database.service";
 
 const parentIdentitySchema = z.object({
+  parentName: z.string().trim().max(500).optional(),
   fatherName: z.string().trim().max(120).optional(),
   motherName: z.string().trim().max(120).optional(),
   guardianName: z.string().trim().max(120).optional(),
