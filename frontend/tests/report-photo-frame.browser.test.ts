@@ -40,3 +40,28 @@ test("bingkai foto pada raport wali dan PDF berukuran 3 x 4 cm dalam mode cetak"
 		await browser.close();
 	}
 });
+
+test("kolom data murid dan orang tua sejajar di layar dan saat dicetak", async () => {
+	const browser = await chromium.launch({
+		headless: true,
+		executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined,
+	});
+	try {
+		const page = await browser.newPage({ viewport: { width: 1195, height: 900 } });
+		for (const media of ["screen", "print"] as const) {
+			await page.emulateMedia({ media });
+			await page.setContent(`<style>${REPORT_DOCUMENT_CSS}</style>${renderReportDocument({ student: { name: "Lestari", parent_identity: { parentName: "Abdul", fatherOccupation: "PNS", streetAddress: "Alamat" } } })}`);
+			const student = page.locator(".identity > div").nth(0);
+			const studentSecond = page.locator(".identity > div").nth(1);
+			const parent = page.locator(".parent-start");
+			const parentSecond = parent.locator("+ div");
+			const [a, b, c, d] = await Promise.all([student.boundingBox(), studentSecond.boundingBox(), parent.boundingBox(), parentSecond.boundingBox()]);
+			assert.ok(a && b && c && d);
+			assert.ok(Math.abs(a.x - c.x) < 0.1);
+			assert.ok(Math.abs(b.x - d.x) < 0.1);
+			assert.ok(c.y > a.y);
+		}
+	} finally {
+		await browser.close();
+	}
+});

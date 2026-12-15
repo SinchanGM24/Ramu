@@ -147,14 +147,14 @@ export function PublishedReportPage({
 			</div>
 			<article className="mx-auto max-w-5xl bg-white p-5 shadow-soft print:max-w-none print:p-0 print:shadow-none sm:p-8">
 				<header className="border-b-2 border-slate-700 pb-4">
-					<div className="grid grid-cols-[4rem_minmax(0,1fr)_4rem] items-center gap-3 text-center">
+					<div className="grid grid-cols-[5rem_minmax(0,1fr)_5rem] items-center gap-3 text-center">
 						{logoUrl ? (
 							// Endpoint logo memakai sesi browser untuk menjaga akses snapshot tetap privat.
 							// eslint-disable-next-line @next/next/no-img-element
 							<img
 								src={logoUrl}
 								alt={`Logo ${snapshot.school?.name ?? "sekolah"}`}
-								className="size-14 object-contain"
+								className="size-20 object-contain"
 							/>
 						) : (
 							<span aria-hidden="true" />
