@@ -1,7 +1,7 @@
 export function ReportStudentPhotoFrame({ photoUrl }: { photoUrl?: string | null }) {
 	return (
 		<div
-			className="mx-auto my-3 h-[40mm] w-[30mm] overflow-hidden border border-solid border-black bg-white"
+			className={`mx-auto my-3 h-[40mm] w-[30mm] overflow-hidden bg-white ${photoUrl ? "" : "border border-solid border-black"}`}
 			aria-label={photoUrl ? undefined : "Tempat foto murid ukuran 3 kali 4 sentimeter"}
 			role={photoUrl ? undefined : "img"}
 		>

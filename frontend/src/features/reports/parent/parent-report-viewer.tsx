@@ -3,10 +3,8 @@
 import type { FormEvent } from "react";
 import { useEffect, useState } from "react";
 import { api, ApiError, API_URL } from "@/lib/api";
-import { notifyActionError } from "@/lib/action-notifications";
 import { ParentAccessForm } from "./components/parent-access-form";
 import { ParentReportContent } from "./components/parent-report-content";
-import { downloadReportPdf } from "./utils/download-report-pdf";
 import type { ParentReport } from "./types";
 
 export function ParentReportViewer({ token }: { token: string }) {
@@ -66,13 +64,6 @@ export function ParentReportViewer({ token }: { token: string }) {
 			logoUrl={
 				!demo && report.school?.logo_storage_key ? `${API_URL}/api/parent/report-logo` : undefined
 			}
-			onDownload={() => {
-				if (demo) return window.print();
-				void downloadReportPdf("/parent/report-pdf").catch(() => {
-					setError("PDF raport belum dapat diunduh. Silakan coba lagi.");
-					notifyActionError("PDF raport belum dapat diunduh. Silakan coba lagi.");
-				});
-			}}
 		/>
 	);
 }

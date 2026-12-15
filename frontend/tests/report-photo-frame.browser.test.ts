@@ -25,6 +25,10 @@ test("bingkai foto pada raport wali dan PDF berukuran 3 x 4 cm dalam mode cetak"
 			const frame = page.locator(".student-photo-frame");
 			assert.equal(await frame.count(), 1);
 			assert.equal(await frame.locator("img").count(), photo ? 1 : 0);
+			assert.equal(
+				await frame.evaluate((element) => getComputedStyle(element).borderTopWidth),
+				photo ? "0px" : "1px",
+			);
 			const bounds = await frame.boundingBox();
 			assert.ok(bounds);
 			assert.ok(Math.abs(bounds.width - (30 * 96) / 25.4) < 0.1);

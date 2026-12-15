@@ -1,15 +1,13 @@
-import { Download, Printer } from "lucide-react";
+import { Printer } from "lucide-react";
 
 type ParentReportToolbarProps = {
 	studentName?: string;
-	onDownload: () => void;
 	onPrint?: () => void;
 	disabled?: boolean;
 };
 
 export function ParentReportToolbar({
 	studentName,
-	onDownload,
 	onPrint,
 	disabled = false,
 }: ParentReportToolbarProps) {
@@ -21,20 +19,14 @@ export function ParentReportToolbar({
 			</div>
 			<div className="flex gap-2">
 				<button
-					onClick={onDownload}
-					disabled={disabled}
-					aria-label="Unduh PDF"
-					className="rounded-xl p-2 text-brand-700 transition hover:bg-brand-50"
-				>
-					<Download size={19} />
-				</button>
-				<button
 					onClick={onPrint ?? (() => window.print())}
 					disabled={disabled}
 					aria-label="Cetak raport"
-					className="rounded-xl p-2 text-brand-700 transition hover:bg-brand-50"
+					title="Cetak atau simpan sebagai PDF"
+					className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-50"
 				>
 					<Printer size={19} />
+					Cetak
 				</button>
 			</div>
 		</header>

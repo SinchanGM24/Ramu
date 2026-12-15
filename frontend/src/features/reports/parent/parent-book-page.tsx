@@ -8,7 +8,6 @@ import { ParentBookAccessForm } from "./components/parent-book-access-form";
 import { ParentBookReportList } from "./components/parent-book-report-list";
 import { ParentReportContent } from "./components/parent-report-content";
 import { ParentResponseForm } from "./components/parent-response-form";
-import { downloadReportPdf } from "./utils/download-report-pdf";
 import type { ParentBook, ParentReport } from "./types";
 
 export function ParentBookPage() {
@@ -83,15 +82,6 @@ export function ParentBookPage() {
 		}
 	}
 
-	async function download() {
-		try {
-			await downloadReportPdf(`/parent/book/versions/${selectedId}/pdf`);
-		} catch {
-			await handleReportError("PDF raport belum dapat diunduh. Silakan coba lagi.");
-			notifyActionError("PDF raport belum dapat diunduh. Silakan coba lagi.");
-		}
-	}
-
 	async function returnToBook() {
 		setReport(undefined);
 		setSelectedId("");
@@ -121,7 +111,6 @@ export function ParentBookPage() {
 				<ParentReportContent
 					report={report}
 					error={error}
-					onDownload={() => void download()}
 					photoUrl={
 						report.student?.photo_storage_key
 							? `${API_URL}/api/parent/book/versions/${selectedId}/photo`

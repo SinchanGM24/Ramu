@@ -50,7 +50,8 @@ export function ParentAccessForm({
 				</button>
 				<p className="mt-5 flex items-center justify-center gap-2 text-center text-xs leading-5 text-[#68746a]">
 					<ShieldCheck size={15} className="shrink-0 text-brand-700" />
-					Akses hanya untuk melihat, mengunduh, dan mencetak raport.
+					Akses hanya untuk melihat dan mencetak raport. Untuk menyimpan sebagai PDF, pilih opsi
+					tersebut pada dialog cetak.
 				</p>
 			</form>
 		</main>

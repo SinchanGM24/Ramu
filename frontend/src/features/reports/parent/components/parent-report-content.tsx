@@ -8,23 +8,19 @@ import type { ParentReport } from "../types";
 export function ParentReportContent({
 	error,
 	report,
-	onDownload,
 	showToolbar = true,
 	logoUrl,
 	photoUrl,
 }: {
 	error: string;
 	report: ParentReport;
-	onDownload: () => void;
 	showToolbar?: boolean;
 	logoUrl?: string;
 	photoUrl?: string;
 }) {
 	return (
 		<main className="min-h-screen bg-[#f8f5ed] print:bg-white">
-			{showToolbar ? (
-				<ParentReportToolbar studentName={report.student?.name} onDownload={onDownload} />
-			) : null}
+			{showToolbar ? <ParentReportToolbar studentName={report.student?.name} /> : null}
 			{error ? (
 				<p
 					role="alert"
