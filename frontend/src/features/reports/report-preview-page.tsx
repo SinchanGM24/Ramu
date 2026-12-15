@@ -12,7 +12,8 @@ import { PageHeader } from "@/components/shared/page-header";
 import { api, API_URL, ApiError } from "@/lib/api";
 import { FormalAssessmentTable } from "./presentation/formal-assessment-table";
 import { ReportScaleLegend } from "./presentation/report-scale-legend";
-import { ReportGuardians } from "./presentation/report-guardians";
+import { ReportParentIdentity } from "./presentation/report-parent-identity";
+import type { ParentIdentity } from "@/features/students/profile/types";
 import { ReportStudentPhotoFrame } from "./presentation/report-student-photo-frame";
 import { ReportSemesterInformation } from "./presentation/report-semester-information";
 import { PublishedReportPage } from "./published-report-page";
@@ -20,6 +21,7 @@ import { getReportReturnTarget } from "./utils/report-navigation";
 
 type Data = {
 	report: {
+		parent_identity?: ParentIdentity;
 		student_name: string;
 		student_has_photo?: boolean;
 		student_number?: string | null;
@@ -148,7 +150,7 @@ function ReportPreviewContent({ id }: { id: string }) {
 							? ` / ${data.report.age_min}–${data.report.age_max} tahun`
 							: ""}
 					</p>
-					<ReportGuardians guardians={data.guardians} />
+					<ReportParentIdentity identity={data.report.parent_identity} />
 				</header>
 				<ReportScaleLegend />
 				{data.areas.map((area, index) => (

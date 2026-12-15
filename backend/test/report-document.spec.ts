@@ -76,4 +76,10 @@ describe("shared report document", () => {
     expect(html).toContain("Pak Budi");
     expect(html.match(/Nama orang tua\/wali/g)).toHaveLength(2);
   });
+  it("uses the student parent identity instead of delivery contacts in new snapshots", () => {
+    const html = renderReportDocument({ student: { parent_identity: { fatherName: "Budi", fatherOccupation: "Guru", motherName: "Sari", streetAddress: "Jalan Melati", village: "Suka", district: "Barat", city: "Bandung", province: "Jawa Barat", phone: "08123456789" } }, guardians: [{ name: "Kontak pengiriman" }] });
+    for (const value of ["Budi", "Guru", "Sari", "Jalan Melati", "Suka", "Bandung", "Jawa Barat", "08123456789"]) expect(html).toContain(value);
+    expect(html).not.toContain("Kontak pengiriman");
+    expect(renderReportDocument({ student: { parent_identity: {} }, guardians: [{ name: "Kontak pengiriman" }] })).not.toContain("Kontak pengiriman");
+  });
 });

@@ -14,6 +14,8 @@ import { StartReportCorrectionAction } from "./components/start-report-correctio
 import { FormalAssessmentTable } from "./presentation/formal-assessment-table";
 import { ReportScaleLegend } from "./presentation/report-scale-legend";
 import { ReportGuardians } from "./presentation/report-guardians";
+import { ReportParentIdentity } from "./presentation/report-parent-identity";
+import type { ParentIdentity } from "@/features/students/profile/types";
 import { ReportStudentPhotoFrame } from "./presentation/report-student-photo-frame";
 import { ReportResponsePanel } from "./components/report-response-panel";
 import { useSchoolTimeZone } from "@/features/settings/school-time-zone";
@@ -33,6 +35,7 @@ type Snapshot = {
 		group_terminology?: "KELAS" | "KELOMPOK";
 	};
 	student?: {
+		parent_identity?: ParentIdentity;
 		photo_storage_key?: string | null;
 		name?: string;
 		student_number?: string | null;
@@ -185,7 +188,11 @@ export function PublishedReportPage({
 								: null
 						}
 					/>
-					<ReportGuardians guardians={snapshot.guardians} />
+					{snapshot.student?.parent_identity === undefined ? (
+						<ReportGuardians guardians={snapshot.guardians} />
+					) : (
+						<ReportParentIdentity identity={snapshot.student.parent_identity} />
+					)}
 				</header>
 				<ReportScaleLegend />
 				{areas.map((area, index) => (

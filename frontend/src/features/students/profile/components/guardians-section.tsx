@@ -39,7 +39,9 @@ export function GuardiansSection({ guardians, studentId, canEdit }: GuardiansSec
 		<Card>
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<div>
-					<h2 className="text-lg font-bold tracking-[-0.02em] text-brand-950">Orang tua/wali</h2>
+					<h2 className="text-lg font-bold tracking-[-0.02em] text-brand-950">
+						Kontak pengiriman raport
+					</h2>
 					<p className="mt-1 text-sm leading-6 text-[#637065]">
 						{canEdit
 							? "Pilih satu kontak utama yang menerima raport saat diterbitkan."
@@ -79,8 +81,8 @@ export function GuardiansSection({ guardians, studentId, canEdit }: GuardiansSec
 									) : null}
 								</span>
 								<span className="mt-1 block text-sm text-[#637065]">
-									{guardian.relationship} · {guardian.phone}
-									{guardian.occupation ? ` · ${guardian.occupation}` : ""}
+									{guardian.relationship ? `${guardian.relationship} · ` : ""}
+									{guardian.phone}
 								</span>
 							</span>
 							{canEdit ? (

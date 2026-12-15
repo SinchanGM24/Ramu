@@ -30,7 +30,7 @@ export function GuardianDialog({
 			name: form.get("name"),
 			relationship: form.get("relationship"),
 			phone: form.get("phone"),
-			occupation: form.get("occupation") || null,
+			occupation: guardian?.occupation ?? null,
 			isDeliveryRecipient,
 		});
 	}
@@ -61,9 +61,8 @@ export function GuardianDialog({
 				<Field label="Nama orang tua/wali">
 					<input required name="name" defaultValue={guardian?.name ?? ""} className={inputClass} />
 				</Field>
-				<Field label="Hubungan">
+				<Field label="Hubungan" optional>
 					<input
-						required
 						name="relationship"
 						defaultValue={guardian?.relationship ?? ""}
 						placeholder="Contoh: Ibu"
@@ -75,13 +74,6 @@ export function GuardianDialog({
 						required
 						name="phone"
 						defaultValue={guardian?.phone ?? ""}
-						className={inputClass}
-					/>
-				</Field>
-				<Field label="Pekerjaan" optional>
-					<input
-						name="occupation"
-						defaultValue={guardian?.occupation ?? ""}
 						className={inputClass}
 					/>
 				</Field>

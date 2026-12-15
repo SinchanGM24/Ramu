@@ -24,7 +24,22 @@ export type PublishedReport = {
 	published_at: string;
 };
 
+export type ParentIdentity = {
+	fatherName?: string;
+	motherName?: string;
+	guardianName?: string;
+	fatherOccupation?: string;
+	motherOccupation?: string;
+	streetAddress?: string;
+	phone?: string;
+	village?: string;
+	district?: string;
+	city?: string;
+	province?: string;
+};
+
 export type StudentProfile = {
+	parent_identity?: ParentIdentity;
 	photo_storage_key?: string | null;
 	id: string;
 	name: string;

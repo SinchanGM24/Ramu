@@ -85,6 +85,28 @@ describe("StudentsController list", () => {
   });
 });
 
+describe("student parent identity", () => {
+  it("updates the identity on the authenticated school's student", async () => {
+    const queries: Array<{ sql: string; values: unknown[] }> = [];
+    const db = { transaction: async (callback: Function) => callback({ query: async (sql: string, values: unknown[]) => {
+      queries.push({ sql, values });
+      return { rowCount: 1, rows: [{ id: "student" }] };
+    } }) };
+    const controller = new StudentsController(new AuthService({} as never), db as never, { record: async () => undefined } as never);
+    await controller.update(request("SCHOOL_ADMIN"), "student", { name: "Murid", parentIdentity: { fatherName: "Budi", village: "Suka" } });
+    expect(queries[0].sql).toContain("WHERE id=$1 AND school_id=$2");
+    expect(queries[0].values.slice(0, 2)).toEqual(["student", "00000000-0000-4000-8000-000000000002"]);
+    expect(JSON.parse(queries[0].values[11] as string)).toEqual({ fatherName: "Budi", village: "Suka" });
+  });
+  it("rejects an unassigned teacher before changing identity", async () => {
+    const queries: string[] = [];
+    const db = { transaction: async (callback: Function) => callback({ query: async (sql: string) => { queries.push(sql); return { rows: [] }; } }) };
+    const controller = new StudentsController(new AuthService({} as never), db as never, {} as never);
+    await expect(controller.update(request("TEACHER"), "student", { name: "Murid", parentIdentity: { fatherName: "Budi" } })).rejects.toThrow();
+    expect(queries.some(sql => sql.startsWith("UPDATE students"))).toBe(false);
+  });
+});
+
 describe("StudentsController student creation", () => {
   it("sets the required effective start date when placing a new student", async () => {
     const queries: string[] = [];

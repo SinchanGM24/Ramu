@@ -18,6 +18,19 @@ import { AuditService } from "../audit/audit.service";
 import { AuthService } from "../auth/auth.service";
 import { DatabaseService } from "../database/database.service";
 
+const parentIdentitySchema = z.object({
+  fatherName: z.string().trim().max(120).optional(),
+  motherName: z.string().trim().max(120).optional(),
+  guardianName: z.string().trim().max(120).optional(),
+  fatherOccupation: z.string().trim().max(120).optional(),
+  motherOccupation: z.string().trim().max(120).optional(),
+  streetAddress: z.string().trim().max(500).optional(),
+  phone: z.string().trim().max(30).optional(),
+  village: z.string().trim().max(120).optional(),
+  district: z.string().trim().max(120).optional(),
+  city: z.string().trim().max(120).optional(),
+  province: z.string().trim().max(120).optional(),
+});
 const studentDetailsSchema = z.object({
   name: z.string().trim().min(2).max(120),
   studentNumber: z.string().trim().max(50).nullable().optional(),
@@ -28,13 +41,14 @@ const studentDetailsSchema = z.object({
   religion: z.string().trim().max(80).nullable().optional(),
   childOrder: z.number().int().positive().nullable().optional(),
   address: z.string().trim().max(2000).nullable().optional(),
+  parentIdentity: parentIdentitySchema.optional(),
 });
 const createStudentSchema = studentDetailsSchema.extend({
   classGroupId: z.string().guid().nullable().optional(),
 });
 const guardianSchema = z.object({
   name: z.string().trim().min(2).max(120),
-  relationship: z.string().trim().min(2).max(50),
+  relationship: z.string().trim().max(50).default(""),
   phone: z.string().trim().min(8).max(30),
   occupation: z.string().trim().max(120).nullable().optional(),
   isDeliveryRecipient: z.boolean().default(true),
@@ -375,7 +389,7 @@ export class StudentsController {
           id,
         );
       const result = await client.query(
-        "UPDATE students SET name=$3,student_number=$4,birth_date=$5,birth_place=$6,nickname=$7,gender=$8,religion=$9,child_order=$10,address=$11,updated_at=now() WHERE id=$1 AND school_id=$2 RETURNING *",
+        "UPDATE students SET name=$3,student_number=$4,birth_date=$5,birth_place=$6,nickname=$7,gender=$8,religion=$9,child_order=$10,address=$11,parent_identity=COALESCE($12::jsonb,parent_identity),updated_at=now() WHERE id=$1 AND school_id=$2 RETURNING *",
         [
           id,
           actor.schoolId,
@@ -388,6 +402,7 @@ export class StudentsController {
           input.religion ?? null,
           input.childOrder ?? null,
           input.address ?? null,
+          input.parentIdentity ? JSON.stringify(input.parentIdentity) : null,
         ],
       );
       if (!result.rowCount)

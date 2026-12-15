@@ -3,6 +3,7 @@ import type { FormEvent, ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { StudentProfile } from "../types";
+import { ParentIdentityFields, parentIdentityFields } from "./parent-identity-fields";
 
 const inputClass =
 	"mt-1 w-full rounded-xl border border-[#dfe2d6] bg-white px-3 py-2.5 text-sm outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-50";
@@ -34,6 +35,9 @@ export function StudentProfileForm({
 			religion: form.get("religion") || null,
 			childOrder: form.get("childOrder") ? Number(form.get("childOrder")) : null,
 			address: form.get("address") || null,
+			parentIdentity: Object.fromEntries(
+				parentIdentityFields.map(({ key }) => [key, form.get(`parent_${key}`) || ""]),
+			),
 		});
 	}
 
@@ -101,6 +105,7 @@ export function StudentProfileForm({
 							className={`${inputClass} min-h-24`}
 						/>
 					</Field>
+					<ParentIdentityFields identity={student.parent_identity} />
 				</fieldset>
 				{canEdit ? (
 					<div className="md:col-span-2">
