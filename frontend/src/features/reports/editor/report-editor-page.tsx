@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FileWarning } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { LoadingState } from "@/components/shared/loading-state";
@@ -17,13 +17,64 @@ import { getAreaProgress } from "./utils";
 import { ReportRevisionNote } from "../components/report-revision-note";
 
 export function ReportEditorPage({ id }: { id: string }) {
-	const { assessment, pendingScaleOptionIds, refresh, workspace } = useReportWorkspace(id);
+	const { refresh, workspace, session } = useReportWorkspace(id);
+	const [pendingAreas, setPendingAreas] = useState<Record<string, boolean>>({});
+	const assessmentsPending = Boolean(
+		workspace.data &&
+			session.data &&
+			workspace.data.areas.some((area) => pendingAreas[area.id] !== false),
+	);
+	const onPendingChange = useCallback((areaId: string, pending: boolean) => {
+		setPendingAreas((current) =>
+			current[areaId] === pending ? current : { ...current, [areaId]: pending },
+		);
+	}, []);
 	const semesterForm = useRef<SemesterDataFormHandle>(null);
 	const [submitting, setSubmitting] = useState(false);
 	const [submissionFeedback, setSubmissionFeedback] = useState<{
 		message: string;
 		tone: "error" | "success";
 	}>();
+	useEffect(() => {
+		if (!assessmentsPending) return;
+		const beforeUnload = (event: BeforeUnloadEvent) => {
+			event.preventDefault();
+			event.returnValue = "";
+		};
+		const confirmNavigation = (event: MouseEvent) => {
+			if (
+				event.defaultPrevented ||
+				event.button !== 0 ||
+				event.metaKey ||
+				event.ctrlKey ||
+				event.shiftKey ||
+				event.altKey
+			)
+				return;
+			const target = event.target instanceof Element ? event.target.closest("a[href]") : null;
+			if (
+				!(target instanceof HTMLAnchorElement) ||
+				target.target === "_blank" ||
+				target.origin !== location.origin
+			)
+				return;
+			if (target.pathname === location.pathname && target.search === location.search) return;
+			if (
+				!window.confirm(
+					"Ada penilaian yang belum tersimpan ke server dan dapat hilang jika meninggalkan halaman. Tinggalkan halaman?",
+				)
+			) {
+				event.preventDefault();
+				event.stopImmediatePropagation();
+			}
+		};
+		window.addEventListener("beforeunload", beforeUnload);
+		document.addEventListener("click", confirmNavigation, true);
+		return () => {
+			window.removeEventListener("beforeunload", beforeUnload);
+			document.removeEventListener("click", confirmNavigation, true);
+		};
+	}, [assessmentsPending]);
 
 	useEffect(() => {
 		if (!submissionFeedback) return;
@@ -33,8 +84,9 @@ export function ReportEditorPage({ id }: { id: string }) {
 		});
 	}, [submissionFeedback]);
 
-	if (workspace.isLoading) return <LoadingState label="Memuat ruang kerja raport..." />;
-	if (workspace.isError) {
+	if (workspace.isLoading || session.isLoading)
+		return <LoadingState label="Memuat ruang kerja raport..." />;
+	if (workspace.isError || session.isError || !session.data) {
 		return (
 			<EmptyState
 				icon={FileWarning}
@@ -81,6 +133,7 @@ export function ReportEditorPage({ id }: { id: string }) {
 				<ReportRevisionNote note={report.revision_note} />
 			) : null}
 			<ReportCompletenessPanel
+				assessmentsPending={assessmentsPending}
 				feedback={submissionFeedback}
 				beforeSubmit={saveSemesterBeforeSubmit}
 				submitting={submitting}
@@ -95,17 +148,14 @@ export function ReportEditorPage({ id }: { id: string }) {
 			<div className="mt-6 space-y-5">
 				{areas.map((area, index) => (
 					<DevelopmentAreaCard
-						key={area.id}
+						key={`${area.id}:${session.data.schoolId}:${session.data.userId}:${report.template_reset_id ?? "awal"}`}
 						area={area}
 						number={index + 1}
 						scales={scales}
 						editable={editable}
-						savingIndicatorId={assessment.isPending ? assessment.variables?.indicatorId : undefined}
-						pendingScaleOptionIds={pendingScaleOptionIds}
-						onChoose={(indicatorId, scaleOptionId) =>
-							assessment.mutate({ indicatorId, scaleOptionId })
-						}
+						onPendingChange={onPendingChange}
 						reportId={id}
+						storageScope={`${session.data.schoolId}:${session.data.userId}:${report.template_reset_id ?? "awal"}`}
 						refresh={refresh}
 					/>
 				))}
@@ -121,6 +171,7 @@ export function ReportEditorPage({ id }: { id: string }) {
 					onSaved={refresh}
 				/>
 				<ReportCompletenessPanel
+					assessmentsPending={assessmentsPending}
 					compact
 					beforeSubmit={saveSemesterBeforeSubmit}
 					submitting={submitting}

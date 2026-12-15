@@ -13,7 +13,7 @@ export function ReportEditorProgressCard({ done, status, total }: ReportEditorPr
 				{total ? Math.round((done / total) * 100) : 0}% selesai
 			</p>
 			<p className="mt-1 text-sm text-[#637065]">
-				{done}/{total} indikator dinilai · {reportStatusLabels[status]}
+				{done}/{total} indikator tersimpan · {reportStatusLabels[status]}
 			</p>
 		</Card>
 	);

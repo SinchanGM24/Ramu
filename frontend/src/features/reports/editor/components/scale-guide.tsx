@@ -13,7 +13,8 @@ export function ScaleGuide({ scales }: { scales: ReportScale[] }) {
 		<Card>
 			<h2 className="font-bold">Keterangan penilaian</h2>
 			<p className="mt-1 text-sm text-slate-600">
-				Pilih satu radio pada setiap baris indikator. Nilai disimpan otomatis.
+				Pilih satu nilai pada setiap indikator. Penilaian disimpan otomatis setelah semua indikator
+				dalam satu aspek terisi.
 			</p>
 			<div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
 				{scales.map((scale) => (

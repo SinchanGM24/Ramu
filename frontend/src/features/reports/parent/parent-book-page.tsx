@@ -103,6 +103,13 @@ export function ParentBookPage() {
 		}
 	}
 
+	function returnToAccessForm() {
+		setBook(undefined);
+		setReport(undefined);
+		setSelectedId("");
+		setError("");
+	}
+
 	if (report)
 		return (
 			<>
@@ -144,7 +151,11 @@ export function ParentBookPage() {
 						Memuat buku raport…
 					</p>
 				) : book ? (
-					<ParentBookReportList book={book} onOpen={(id) => void openReport(id)} />
+					<ParentBookReportList
+						book={book}
+						onOpen={(id) => void openReport(id)}
+						onBack={returnToAccessForm}
+					/>
 				) : (
 					<ParentBookAccessForm pending={pending} onSubmit={signIn} />
 				)}

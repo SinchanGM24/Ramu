@@ -14,6 +14,7 @@ type Completeness = {
 };
 
 type ReportCompletenessPanelProps = {
+	assessmentsPending?: boolean;
 	compact?: boolean;
 	feedback?: { message: string; tone: "error" | "success" };
 	onSubmitFailed?: (message: string) => void;
@@ -26,6 +27,7 @@ type ReportCompletenessPanelProps = {
 };
 
 export function ReportCompletenessPanel({
+	assessmentsPending = false,
 	compact = false,
 	feedback,
 	onSubmitFailed,
@@ -114,7 +116,10 @@ export function ReportCompletenessPanel({
 		if (!canSubmit) return null;
 		return (
 			<div className="mt-6 flex justify-end border-t border-[#e7e9df] pt-5">
-				<Button disabled={submitting || submit.isPending} onClick={handleSubmit}>
+				<Button
+					disabled={assessmentsPending || submitting || submit.isPending}
+					onClick={handleSubmit}
+				>
 					{submitting || submit.isPending ? "Mengirim…" : "Kirim untuk ditinjau"}
 				</Button>
 			</div>
@@ -124,35 +129,41 @@ export function ReportCompletenessPanel({
 	return (
 		<Card
 			id="report-submission-status"
-			className={`mb-5 ${data.complete ? "border-emerald-200 bg-emerald-50" : "border-amber-200 bg-amber-50"}`}
+			className={`mb-5 ${data.complete && !assessmentsPending ? "border-emerald-200 bg-emerald-50" : "border-amber-200 bg-amber-50"}`}
 		>
 			<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 				<div className="flex gap-3">
-					<span className={data.complete ? "text-emerald-700" : "text-amber-700"}>
-						{data.complete ? <CheckCircle2 /> : <CircleAlert />}
+					<span
+						className={data.complete && !assessmentsPending ? "text-emerald-700" : "text-amber-700"}
+					>
+						{data.complete && !assessmentsPending ? <CheckCircle2 /> : <CircleAlert />}
 					</span>
 					<div>
 						<h2 className="font-bold text-[#17251b]">
 							{submitted
 								? "Raport telah dikirim untuk ditinjau"
-								: data.complete
-									? "Raport siap dikirim untuk ditinjau"
-									: data.missingSemesterData &&
-										  !data.missingAssessments.length &&
-										  !data.missingNarratives.length
-										? "Data kehadiran belum tersimpan"
-										: "Raport belum lengkap"}
+								: assessmentsPending
+									? "Penilaian belum tersimpan"
+									: data.complete
+										? "Raport siap dikirim untuk ditinjau"
+										: data.missingSemesterData &&
+											  !data.missingAssessments.length &&
+											  !data.missingNarratives.length
+											? "Data kehadiran belum tersimpan"
+											: "Raport belum lengkap"}
 						</h2>
 						<p className="mt-1 text-sm leading-6 text-[#526156]">
 							{submitted
 								? "Raport menunggu tinjauan Kepala Sekolah."
-								: data.complete
-									? "Semua indikator, narasi, dan data kehadiran sudah tersedia. Data pertumbuhan bersifat opsional."
-									: data.missingSemesterData &&
-										  !data.missingAssessments.length &&
-										  !data.missingNarratives.length
-										? "Data kehadiran akan disimpan saat raport dikirim. Data pertumbuhan bersifat opsional."
-										: "Lengkapi data berikut sebelum mengirim raport."}
+								: assessmentsPending
+									? "Lengkapi setiap aspek dan tunggu sampai penilaiannya tersimpan sebelum mengirim."
+									: data.complete
+										? "Semua indikator, narasi, dan data kehadiran sudah tersedia. Data pertumbuhan bersifat opsional."
+										: data.missingSemesterData &&
+											  !data.missingAssessments.length &&
+											  !data.missingNarratives.length
+											? "Data kehadiran akan disimpan saat raport dikirim. Data pertumbuhan bersifat opsional."
+											: "Lengkapi data berikut sebelum mengirim raport."}
 						</p>
 						{!data.complete && (
 							<ul className="mt-2 list-disc pl-5 text-xs text-slate-600">
@@ -165,7 +176,10 @@ export function ReportCompletenessPanel({
 					</div>
 				</div>
 				{canSubmit ? (
-					<Button disabled={submitting || submit.isPending} onClick={handleSubmit}>
+					<Button
+						disabled={assessmentsPending || submitting || submit.isPending}
+						onClick={handleSubmit}
+					>
 						{submitting || submit.isPending ? "Mengirim…" : "Kirim untuk ditinjau"}
 					</Button>
 				) : null}

@@ -14,6 +14,7 @@ import { StartReportCorrectionAction } from "./components/start-report-correctio
 import { FormalAssessmentTable } from "./presentation/formal-assessment-table";
 import { ReportScaleLegend } from "./presentation/report-scale-legend";
 import { ReportGuardians } from "./presentation/report-guardians";
+import { ReportStudentPhotoFrame } from "./presentation/report-student-photo-frame";
 import { ReportResponsePanel } from "./components/report-response-panel";
 import { useSchoolTimeZone } from "@/features/settings/school-time-zone";
 
@@ -177,13 +178,13 @@ export function PublishedReportPage({
 							: ""}{" "}
 						· Tahun ajaran: {snapshot.semester?.academic_year_name || "-"}
 					</p>
-					{snapshot.student?.photo_storage_key ? (
-						<img
-							src={`${API_URL}/api/reports/${id}/published-photo`}
-							alt="Foto murid"
-							className="mx-auto my-3 h-32 w-24 object-cover"
-						/>
-					) : null}
+					<ReportStudentPhotoFrame
+						photoUrl={
+							snapshot.student?.photo_storage_key
+								? `${API_URL}/api/reports/${id}/published-photo`
+								: null
+						}
+					/>
 					<ReportGuardians guardians={snapshot.guardians} />
 				</header>
 				<ReportScaleLegend />

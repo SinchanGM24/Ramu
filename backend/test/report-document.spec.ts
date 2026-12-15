@@ -2,9 +2,13 @@ import { describe, expect, it } from "vitest";
 import { renderReportDocument } from "../src/reports/report-document";
 
 describe("shared report document", () => {
-  it("renders the supplied report photo without inserting it when absent", () => {
-    expect(renderReportDocument({})).not.toContain('alt="Foto murid"');
+  it("always renders a single photo frame and only includes an image when supplied", () => {
+    const empty = renderReportDocument({});
+    expect(empty.match(/class="student-photo-frame"/g)).toHaveLength(1);
+    expect(empty).toContain('aria-label="Tempat foto murid ukuran 3 kali 4 sentimeter"');
+    expect(empty).not.toContain('alt="Foto murid"');
     const html = renderReportDocument({ student: { name: "Murid Uji" } }, undefined, "data:image/jpeg;base64,dGVzdA==");
+    expect(html.match(/class="student-photo-frame"/g)).toHaveLength(1);
     expect(html).toContain('src="data:image/jpeg;base64,dGVzdA==" alt="Foto murid"');
     expect(renderReportDocument({}, undefined, 'x" onerror="alert(1)')).not.toContain('onerror="alert(1)"');
   });

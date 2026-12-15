@@ -13,6 +13,7 @@ import { api, API_URL, ApiError } from "@/lib/api";
 import { FormalAssessmentTable } from "./presentation/formal-assessment-table";
 import { ReportScaleLegend } from "./presentation/report-scale-legend";
 import { ReportGuardians } from "./presentation/report-guardians";
+import { ReportStudentPhotoFrame } from "./presentation/report-student-photo-frame";
 import { ReportSemesterInformation } from "./presentation/report-semester-information";
 import { PublishedReportPage } from "./published-report-page";
 import { getReportReturnTarget } from "./utils/report-navigation";
@@ -131,13 +132,6 @@ function ReportPreviewContent({ id }: { id: string }) {
 			</div>
 			<article className="mx-auto max-w-5xl bg-white p-5 shadow-soft print:max-w-none print:p-0 print:shadow-none sm:p-8">
 				<header className="border-b-2 border-slate-700 pb-4 text-center">
-					{data.report.student_has_photo ? (
-						<img
-							src={`${API_URL}/api/reports/${id}/photo`}
-							alt="Foto murid"
-							className="mx-auto mb-3 h-32 w-24 object-cover"
-						/>
-					) : null}
 					<h1 className="text-xl font-bold uppercase">Laporan Perkembangan Anak Didik</h1>
 					<p className="mt-2 text-sm">
 						Nama: <b>{data.report.student_name}</b> · Nomor induk:{" "}
@@ -151,6 +145,9 @@ function ReportPreviewContent({ id }: { id: string }) {
 							? ` / ${data.report.age_min}–${data.report.age_max} tahun`
 							: ""}
 					</p>
+					<ReportStudentPhotoFrame
+						photoUrl={data.report.student_has_photo ? `${API_URL}/api/reports/${id}/photo` : null}
+					/>
 					<ReportGuardians guardians={data.guardians} />
 				</header>
 				<ReportScaleLegend />

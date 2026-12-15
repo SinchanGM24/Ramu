@@ -13,6 +13,7 @@ export type ReportWorkspace = {
 		student_name: string;
 		class_name?: string | null;
 		template_age_min?: number | null;
+		template_reset_id?: string | null;
 		semester_name: string;
 		academic_year_name: string;
 		revision_note?: string | null;

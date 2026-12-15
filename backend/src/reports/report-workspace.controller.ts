@@ -28,6 +28,9 @@ import {
 } from "./narrative-generator";
 
 const narrativeSchema = z.object({ content: z.string().max(5000) });
+const areaAssessmentsSchema = z.object({
+  assessments: z.array(z.object({ indicatorId: z.string().guid(), scaleOptionId: z.string().guid(), expectedScaleOptionId: z.string().guid().nullable() })).min(1).max(200),
+}).refine((input) => new Set(input.assessments.map((item) => item.indicatorId)).size === input.assessments.length, "Indikator tidak boleh berulang.");
 const resetTemplateSchema = z.object({
   confirmed: z.literal(true),
   expectedCurrentAge: z.number().int().min(3).max(5),
@@ -45,6 +48,46 @@ export class ReportWorkspaceController {
     private readonly db: DatabaseService,
     private readonly audit: AuditService,
   ) {}
+
+  @Put(":id/workspace/areas/:areaId/assessments")
+  async saveAreaAssessments(@Req() request: FastifyRequest, @Param("id") id: string, @Param("areaId") areaId: string, @Body() body: unknown) {
+    const actor = this.auth.require(request, ["SCHOOL_ADMIN", "TEACHER"]);
+    const input = areaAssessmentsSchema.parse(body);
+    return this.db.transaction(async (client) => {
+      const report = (await client.query<{ student_id: string; semester_id: string; status: string; template_age_min: number }>(
+        "SELECT student_id,semester_id,status,template_age_min FROM reports WHERE id=$1 AND school_id=$2 FOR UPDATE", [id, actor.schoolId],
+      )).rows[0];
+      if (!report) throw new NotFoundException("Raport tidak ditemukan.");
+      await assertReportAccess(client, actor, id);
+      if (!["DRAFT", "REVISION_REQUIRED"].includes(report.status)) throw new ConflictException("Raport tidak dapat diubah pada status saat ini.");
+      const template = templateNameForAge(report.template_age_min);
+      const indicators = await client.query<{ id: string; scale_option_id: string | null }>(`SELECT indicator.id,assessment.scale_option_id FROM indicators indicator
+        JOIN sub_areas subarea ON subarea.id=indicator.sub_area_id AND subarea.school_id=$2
+        JOIN development_areas area ON area.id=subarea.development_area_id AND area.school_id=$2
+        JOIN assessment_frameworks framework ON framework.id=area.framework_id AND framework.school_id=$2
+        LEFT JOIN student_assessments assessment ON assessment.indicator_id=indicator.id AND assessment.school_id=$2 AND assessment.student_id=$4 AND assessment.semester_id=$5
+        WHERE area.id=$1 AND indicator.school_id=$2 AND framework.name=$3 AND framework.is_active`, [areaId, actor.schoolId, template, report.student_id, report.semester_id]);
+      const allowed = new Set(indicators.rows.map((row) => row.id));
+      if (!allowed.size || allowed.size !== input.assessments.length || input.assessments.some((item) => !allowed.has(item.indicatorId)))
+        throw new BadRequestException("Lengkapi seluruh indikator pada aspek yang sesuai dengan raport.");
+      const current = new Map(indicators.rows.map((row) => [row.id, row.scale_option_id ?? null]));
+      if (input.assessments.some((item) => current.get(item.indicatorId) !== item.expectedScaleOptionId))
+        throw new ConflictException("Penilaian aspek berubah di perangkat lain. Muat ulang untuk meninjau pilihan sementara.");
+      const scales = await client.query<{ id: string }>(`SELECT option.id FROM assessment_scale_options option
+        JOIN assessment_frameworks framework ON framework.scale_id=option.scale_id AND framework.school_id=$1
+        WHERE option.school_id=$1 AND framework.name=$2 AND framework.is_active`, [actor.schoolId, template]);
+      const allowedScales = new Set(scales.rows.map((row) => row.id));
+      if (input.assessments.some((item) => !allowedScales.has(item.scaleOptionId))) throw new BadRequestException("Skala penilaian tidak valid.");
+      const saved = await client.query(`INSERT INTO student_assessments(school_id,student_id,semester_id,indicator_id,scale_option_id,assessed_by)
+        SELECT $1,$2,$3,item."indicatorId",item."scaleOptionId",$4
+        FROM jsonb_to_recordset($5::jsonb) AS item("indicatorId" uuid,"scaleOptionId" uuid)
+        ON CONFLICT(student_id,semester_id,indicator_id) DO UPDATE SET scale_option_id=EXCLUDED.scale_option_id,assessed_by=EXCLUDED.assessed_by,assessed_at=now()
+        WHERE student_assessments.scale_option_id IS DISTINCT FROM EXCLUDED.scale_option_id RETURNING id`,
+        [actor.schoolId, report.student_id, report.semester_id, actor.userId, JSON.stringify(input.assessments)]);
+      if (saved.rowCount) await this.audit.record({ schoolId: actor.schoolId, actorUserId: actor.userId, action: "report_assessment.area_saved", entityType: "report", entityId: id, metadata: { areaId, changed: saved.rowCount } }, client);
+      return { ok: true };
+    }, actor.schoolId);
+  }
 
   @Post(":id/workspace/reset-template")
   async resetTemplate(@Req() request: FastifyRequest, @Param("id") id: string, @Body() body: unknown) {
@@ -96,7 +139,8 @@ export class ReportWorkspaceController {
     return this.db.transaction(async (client) => {
       const report = (
         await client.query(
-          `SELECT r.id,r.status,r.template_age_min,s.id AS student_id,s.name AS student_name,s.nickname,s.student_number,s.birth_date,s.birth_place,s.gender,s.religion,s.child_order,s.address,grouping.name AS class_name,sem.id AS semester_id,sem.name AS semester_name,ay.name AS academic_year_name
+          `SELECT r.id,r.status,r.template_age_min,s.id AS student_id,s.name AS student_name,s.nickname,s.student_number,s.birth_date,s.birth_place,s.gender,s.religion,s.child_order,s.address,grouping.name AS class_name,sem.id AS semester_id,sem.name AS semester_name,ay.name AS academic_year_name,
+            (SELECT log.id::text FROM audit_logs log WHERE log.school_id=r.school_id AND log.entity_type='report' AND log.entity_id=r.id AND log.action='report.template_reset' ORDER BY log.created_at DESC,log.id DESC LIMIT 1) AS template_reset_id
         FROM reports r JOIN students s ON s.id=r.student_id LEFT JOIN student_enrollments enrollment ON enrollment.id=r.student_enrollment_id LEFT JOIN class_periods period ON period.id=enrollment.class_period_id LEFT JOIN class_groups grouping ON grouping.id=period.class_group_id JOIN semesters sem ON sem.id=r.semester_id JOIN academic_years ay ON ay.id=sem.academic_year_id WHERE r.id=$1 AND r.school_id=$2`,
           [id, actor.schoolId],
         )

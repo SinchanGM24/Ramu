@@ -738,6 +738,50 @@ export function demoResponse(path: string, options: RequestInit): unknown {
 	}
 	if (pathname === "/lifecycle/proposals") return [];
 
+	const areaSave = pathname.match(
+		/^\/reports\/demo-report\/workspace\/areas\/([^/]+)\/assessments$/,
+	);
+	if (areaSave && method === "PUT") {
+		const area = workspace.areas.find((item) => item.id === areaSave[1]);
+		const input = JSON.parse(String(options.body)) as {
+			assessments: {
+				indicatorId: string;
+				scaleOptionId: string;
+				expectedScaleOptionId: string | null;
+			}[];
+		};
+		const indicators = area?.subAreas.flatMap((sub) => sub.indicators) ?? [];
+		if (
+			!area ||
+			input.assessments.length !== indicators.length ||
+			new Set(input.assessments.map((item) => item.indicatorId)).size !== indicators.length ||
+			input.assessments.some(
+				(item) =>
+					!indicators.some((indicator) => indicator.id === item.indicatorId) ||
+					!scales.some((scale) => scale.id === item.scaleOptionId),
+			)
+		)
+			throw new Error("Lengkapi seluruh indikator pada aspek yang sesuai dengan raport.");
+		if (
+			input.assessments.some(
+				(item) =>
+					indicators.find((indicator) => indicator.id === item.indicatorId)?.scaleOptionId !==
+					item.expectedScaleOptionId,
+			)
+		)
+			throw new Error("Penilaian aspek berubah. Muat ulang halaman.");
+		for (const item of input.assessments) {
+			const indicator = indicators.find((entry) => entry.id === item.indicatorId)!;
+			indicator.scaleOptionId = item.scaleOptionId;
+			const previewItem = preview.assessments.find(
+				(entry) => entry.area_id === area.id && entry.description === indicator.description,
+			);
+			if (previewItem)
+				previewItem.scale_code =
+					scales.find((scale) => scale.id === item.scaleOptionId)?.code ?? null;
+		}
+		return { ok: true };
+	}
 	if (pathname === `/reports/${reportId}/workspace`) return workspace;
 	if (pathname === `/reports/${reportId}/editor`) return preview;
 	if (pathname === `/reports/${reportId}/review-summary`) {

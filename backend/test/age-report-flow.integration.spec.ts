@@ -75,7 +75,9 @@ describe.skipIf(process.env.AGE_REPORT_TEST_DATABASE_URL === undefined)("age-spe
       const otherIndicator = other.areas[0].subAreas[0].indicators[0].id;
       const scaleOptionId = first.scales[0].id;
       await expect(reports.saveAssessment(request, created[0].id, otherIndicator, { scaleOptionId })).rejects.toThrow("Indikator atau skala tidak valid");
-      for (const indicator of firstIndicators) await reports.saveAssessment(request, created[0].id, indicator.id, { scaleOptionId });
+      const firstBatch = firstIndicators.map((indicator: any) => ({ indicatorId: indicator.id, scaleOptionId, expectedScaleOptionId: null }));
+      await workspace.saveAreaAssessments(teacherRequest, created[0].id, firstArea.id, { assessments: firstBatch });
+      await expect(workspace.saveAreaAssessments(teacherRequest, created[0].id, firstArea.id, { assessments: firstBatch })).rejects.toThrow("Penilaian aspek berubah di perangkat lain");
       // A school may already have the older age template without curated metadata.
       await client.query(`DELETE FROM indicator_narrative_metadata WHERE school_id=$1 AND indicator_id IN (
         SELECT i.id FROM indicators i JOIN sub_areas s ON s.id=i.sub_area_id
@@ -99,16 +101,8 @@ describe.skipIf(process.env.AGE_REPORT_TEST_DATABASE_URL === undefined)("age-spe
       expect((await workspace.workspace(request, reopened.id))!.areas.flatMap((area: any) => area.subAreas.flatMap((sub: any) => sub.indicators))).toHaveLength(66);
       for (const [index, entry] of created.entries()) {
         const data = (await workspace.workspace(request, entry.id))!;
-        await reports.saveAssessment(request, entry.id, data.areas[0].subAreas[0].indicators[0].id, { scaleOptionId });
-        await client.query(`INSERT INTO student_assessments(school_id,student_id,semester_id,indicator_id,scale_option_id,assessed_by)
-          SELECT $1,$2,$3,indicator.id,$4,$5 FROM indicators indicator
-          JOIN sub_areas subarea ON subarea.id=indicator.sub_area_id AND subarea.school_id=$1
-          JOIN development_areas area ON area.id=subarea.development_area_id AND area.school_id=$1
-          JOIN assessment_frameworks framework ON framework.id=area.framework_id AND framework.school_id=$1
-          WHERE indicator.school_id=$1 AND framework.name=$6
-          ON CONFLICT(student_id,semester_id,indicator_id) DO NOTHING`,
-          [school, students[index].id, semester, scaleOptionId, user, ({ 3: "DEFAULT_TK_REPORT_TEMPLATE_3_4_V1", 4: "DEFAULT_TK_REPORT_TEMPLATE", 5: "DEFAULT_TK_REPORT_TEMPLATE_5_6_V1" } as Record<number, string>)[entry.age]]);
         for (const area of data.areas) {
+          await workspace.saveAreaAssessments(request, entry.id, area.id, { assessments: area.subAreas.flatMap((sub: any) => sub.indicators.map((indicator: any) => ({ indicatorId: indicator.id, scaleOptionId, expectedScaleOptionId: indicator.scaleOptionId ?? null }))) });
           if (entry.age === 4) await workspace.saveNarrative(request, entry.id, area.id, { content: "Narasi perkembangan." });
           else {
             const generated = await workspace.generateNarrative(request, entry.id, area.id);
@@ -179,6 +173,7 @@ describe.skipIf(process.env.AGE_REPORT_TEST_DATABASE_URL === undefined)("age-spe
       await expect(workspace.resetTemplate(request, created[1].id, { confirmed: true, expectedTemplateAge: 4, expectedCurrentAge: 5 })).rejects.toThrow("Hanya draf");
       await client.query("SELECT set_config('app.school_id',$1,true)", [otherSchool]);
       expect(await workspace.workspace({ auth: { schoolId: otherSchool, userId: user, role: "SCHOOL_ADMIN" } } as never, created[0].id)).toBeNull();
+      await expect(workspace.saveAreaAssessments({ auth: { schoolId: otherSchool, userId: user, role: "SCHOOL_ADMIN" } } as never, created[0].id, firstArea.id, { assessments: firstBatch })).rejects.toThrow("Raport tidak ditemukan");
       await expect(reports.reviewSummary({ auth: { schoolId: otherSchool, userId: user, role: "SCHOOL_ADMIN" } } as never, created[0].id)).rejects.toThrow("Raport untuk ditinjau tidak ditemukan.");
     } finally {
       await client.query("ROLLBACK");

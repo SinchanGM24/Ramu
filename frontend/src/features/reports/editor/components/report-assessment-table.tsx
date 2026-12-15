@@ -80,7 +80,9 @@ export function ReportAssessmentTable({
 													<input
 														id={inputId}
 														data-report-missing-assessment={
-															indicator.scaleOptionId ? undefined : "true"
+															(pendingScaleOptionIds?.[indicator.id] ?? indicator.scaleOptionId)
+																? undefined
+																: "true"
 														}
 														name={`indicator-${indicator.id}`}
 														type="radio"
@@ -137,9 +139,7 @@ export function ReportAssessmentTable({
 										>
 											<input
 												id={inputId}
-												data-report-missing-assessment={
-													indicator.scaleOptionId ? undefined : "true"
-												}
+												data-report-missing-assessment={selectedScaleId ? undefined : "true"}
 												name={`mobile-indicator-${indicator.id}`}
 												type="radio"
 												value={scale.id}
