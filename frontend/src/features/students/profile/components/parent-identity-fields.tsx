@@ -8,7 +8,7 @@ export const parentIdentityFields: {
 	{ key: "parentName", label: "Nama orang tua/wali", maxLength: 500 },
 	{ key: "fatherOccupation", label: "Pekerjaan ayah", maxLength: 120 },
 	{ key: "motherOccupation", label: "Pekerjaan ibu", maxLength: 120 },
-	{ key: "streetAddress", label: "Jalan", maxLength: 500 },
+	{ key: "streetAddress", label: "Alamat rumah", maxLength: 500 },
 	{ key: "phone", label: "Telepon orang tua/wali", maxLength: 30 },
 	{ key: "village", label: "Desa/kelurahan", maxLength: 120 },
 	{ key: "district", label: "Kecamatan", maxLength: 120 },

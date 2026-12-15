@@ -41,7 +41,7 @@ export function renderReportDocument(report: ReportDocumentData, logoSrc?: strin
   if (student.birth_date && !Number.isNaN(new Date(student.birth_date).getTime())) birthDate = new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeZone: "UTC" }).format(new Date(student.birth_date));
   const hasAgeRange = student.age_min != null && student.age_max != null;
   const groupValue = hasAgeRange ? `${val(student.class_name)} / ${student.age_min}–${student.age_max} tahun` : val(student.class_name);
-  const parentFields = [["Nama orang tua/wali", "parentName"], ["Pekerjaan ayah", "fatherOccupation"], ["Pekerjaan ibu", "motherOccupation"], ["Jalan", "streetAddress"], ["Telepon orang tua/wali", "phone"], ["Desa/kelurahan", "village"], ["Kecamatan", "district"], ["Kabupaten/kota", "city"], ["Provinsi", "province"]];
+  const parentFields = [["Nama orang tua/wali", "parentName"], ["Pekerjaan ayah", "fatherOccupation"], ["Pekerjaan ibu", "motherOccupation"], ["Alamat rumah", "streetAddress"], ["Telepon orang tua/wali", "phone"], ["Desa/kelurahan", "village"], ["Kecamatan", "district"], ["Kabupaten/kota", "city"], ["Provinsi", "province"]];
   const savedParentIdentity = student.parent_identity;
   const legacyName = [savedParentIdentity?.fatherName, savedParentIdentity?.motherName, savedParentIdentity?.guardianName].filter(name => name?.trim()).join(", ");
   const displayParentIdentity: Record<string, string | undefined> | undefined = savedParentIdentity && { ...savedParentIdentity, parentName: savedParentIdentity.parentName ?? legacyName };
