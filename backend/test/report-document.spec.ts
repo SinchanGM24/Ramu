@@ -19,17 +19,24 @@ describe("shared report document", () => {
     expect(renderReportDocument({ school: { group_terminology: "KELAS" }, student: { class_name: "Mawar", age_min: 4, age_max: 5 } })).toContain("<dt>Kelas/Usia</dt><dd>Mawar / 4–5 tahun</dd>");
     expect(renderReportDocument({ student: { class_name: "Mawar" } })).toContain("<dt>Kelompok</dt><dd>Mawar</dd>");
   });
-  it("hides empty teacher information and signature placeholders", () => {
+  it("provides handwritten signature spaces even when teacher names are unavailable", () => {
     for (const teachers of [undefined, [], [{ name: "  " }], [{ phone: "08123456789" }]]) {
       const html = renderReportDocument({ teachers });
       expect(html).not.toContain("Guru yang Bertanggung Jawab");
       expect(html).not.toContain("Tanda tangan");
-      expect(html).not.toContain("Kepala PAUD");
+      expect(html).toContain("Kepala PAUD");
+      expect(html).toContain("Guru kelas");
     }
     const html = renderReportDocument({ teachers: [{ name: "  Ibu Sari  " }, { name: " " }] });
     expect(html).toContain("Guru yang Bertanggung Jawab");
     expect(html).toContain("Ibu Sari");
     expect(html).not.toContain("Tanda tangan");
+  });
+  it("extracts the village and district for the endorsement without inventing missing data", () => {
+    const address = "Gg. Al Amin Bagek Polak Labuapi, Bagik Polak, Kec. Labuapi, Kabupaten Lombok Barat, Nusa Tenggara Bar. 83361";
+    expect(renderReportDocument({ school: { address } })).toContain("Bagik Polak Labuapi, ..........");
+    expect(renderReportDocument({ school: { address: "Jalan Melati" } })).toContain("................................, ..........");
+    expect(renderReportDocument({ school: { address: "Desa Suka, Kecamatan Suka" } })).toContain("Suka, ..........");
   });
   it("shows portfolio only when the report contains included items", () => {
     expect(renderReportDocument({ portfolio: [] })).not.toContain("Portofolio Perkembangan");

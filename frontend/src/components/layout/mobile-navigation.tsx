@@ -63,7 +63,7 @@ export function MobileNavigation() {
 	}
 
 	return (
-		<>
+		<div className="print:hidden">
 			<MobileTopbar />
 			{isOpen ? (
 				<div className="fixed inset-x-0 bottom-16 top-0 z-30 lg:hidden">
@@ -129,7 +129,7 @@ export function MobileNavigation() {
 				</div>
 			) : null}
 			<MobileBottomNav isMenuOpen={isOpen} onMenuToggle={() => setIsOpen((value) => !value)} />
-		</>
+		</div>
 	);
 }
 

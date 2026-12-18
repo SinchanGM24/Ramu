@@ -10,18 +10,26 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-header";
 import { api, API_URL, ApiError } from "@/lib/api";
-import { FormalAssessmentTable } from "./presentation/formal-assessment-table";
-import { ReportScaleLegend } from "./presentation/report-scale-legend";
-import { ReportParentIdentity } from "./presentation/report-parent-identity";
-import type { ParentIdentity } from "@/features/students/profile/types";
-import { ReportStudentPhotoFrame } from "./presentation/report-student-photo-frame";
-import { ReportSemesterInformation } from "./presentation/report-semester-information";
+import {
+	REPORT_DOCUMENT_CSS,
+	renderReportDocument,
+	type ReportDocumentData,
+} from "../../../../backend/src/reports/report-document";
 import { PublishedReportPage } from "./published-report-page";
 import { getReportReturnTarget } from "./utils/report-navigation";
 
 type Data = {
+	school: { name?: string | null; address?: string | null; has_logo?: boolean };
 	report: {
-		parent_identity?: ParentIdentity;
+		parent_identity?: Record<string, string | undefined>;
+		nickname?: string | null;
+		birth_date?: string | null;
+		birth_place?: string | null;
+		gender?: string | null;
+		religion?: string | null;
+		child_order?: number | null;
+		address?: string | null;
+		academic_year_name?: string | null;
 		student_name: string;
 		student_has_photo?: boolean;
 		student_number?: string | null;
@@ -107,6 +115,24 @@ function ReportPreviewContent({ id }: { id: string }) {
 		);
 	}
 	const data = query.data;
+	const document: ReportDocumentData = {
+		school: { ...data.school, group_terminology: data.report.group_terminology },
+		student: { ...data.report, name: data.report.student_name },
+		semester: {
+			name: data.report.semester_name,
+			academic_year_name: data.report.academic_year_name,
+		},
+		assessments: data.assessments.map((item) => ({
+			...item,
+			area_name: data.areas.find((area) => area.id === item.area_id)?.name,
+			code: item.scale_code,
+		})),
+		narratives: data.areas.map((area) => ({ name: area.name, content: area.narrative })),
+		growth: data.growth,
+		attendance: data.attendance,
+		extracurricular: data.extracurricular,
+		guardians: data.guardians,
+	};
 	return (
 		<>
 			<div className="print:hidden">
@@ -132,47 +158,16 @@ function ReportPreviewContent({ id }: { id: string }) {
 					}
 				/>
 			</div>
-			<article className="mx-auto max-w-5xl bg-white p-5 shadow-soft print:max-w-none print:p-0 print:shadow-none sm:p-8">
-				<header className="border-b-2 border-slate-700 pb-4 text-center">
-					<ReportStudentPhotoFrame
-						photoUrl={data.report.student_has_photo ? `${API_URL}/api/reports/${id}/photo` : null}
-					/>
-					<h1 className="text-xl font-bold uppercase">Laporan Perkembangan Anak Didik</h1>
-					<p className="mt-2 text-sm">
-						Nama: <b>{data.report.student_name}</b> · Nomor induk:{" "}
-						{data.report.student_number || "-"} · {data.report.semester_name}
-					</p>
-					<p className="mt-1 text-sm">
-						{data.report.group_terminology === "KELAS" ? "Kelas" : "Kelompok"}
-						{data.report.age_min != null && data.report.age_max != null ? "/Usia" : ""}:{" "}
-						{data.report.class_name || "-"}
-						{data.report.age_min != null && data.report.age_max != null
-							? ` / ${data.report.age_min}–${data.report.age_max} tahun`
-							: ""}
-					</p>
-					<ReportParentIdentity identity={data.report.parent_identity} />
-				</header>
-				<ReportScaleLegend />
-				{data.areas.map((area, index) => (
-					<section key={area.id} className="mt-7">
-						<h2 className="border border-slate-500 bg-slate-100 px-3 py-2 font-bold uppercase">
-							{["I", "II", "III", "IV", "V", "VI"][index]}. {area.name}
-						</h2>
-						<FormalAssessmentTable
-							items={data.assessments.filter((item) => item.area_id === area.id)}
-						/>
-						<div className="border border-t-0 border-slate-500 p-3 text-sm">
-							<b>Narasi perkembangan</b>
-							<p className="mt-2 whitespace-pre-wrap">{area.narrative || "-"}</p>
-						</div>
-					</section>
-				))}
-				<ReportSemesterInformation
-					growth={data.growth}
-					attendance={data.attendance}
-					extracurricular={data.extracurricular}
-				/>
-			</article>
+			<style>{REPORT_DOCUMENT_CSS}</style>
+			<div
+				dangerouslySetInnerHTML={{
+					__html: renderReportDocument(
+						document,
+						data.school?.has_logo ? `${API_URL}/api/schools/current/logo` : undefined,
+						data.report.student_has_photo ? `${API_URL}/api/reports/${id}/photo` : undefined,
+					),
+				}}
+			/>
 		</>
 	);
 }
