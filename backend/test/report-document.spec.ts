@@ -74,6 +74,24 @@ describe("shared report document", () => {
     expect(html).toContain("50 cm");
   });
 
+  it("groups consecutive indicators by subarea while preserving their order and scores", () => {
+    const html = renderReportDocument({ assessments: [
+      { area_name: "Fisik Motorik", sub_area_name: "Motorik Kasar", description: "Berjalan", code: "BB" },
+      { area_name: "Fisik Motorik", sub_area_name: "Motorik Kasar", description: "Berlari", code: "BSH" },
+      { area_name: "Fisik Motorik", sub_area_name: "Motorik Halus", description: "Menggambar", code: "BSB" },
+      { area_name: "Fisik Motorik", description: "Indikator tanpa subarea", code: "MB" },
+    ] });
+    expect(html.match(/scope="rowgroup"[^>]*>Motorik Kasar/g)).toHaveLength(1);
+    expect(html.match(/scope="rowgroup"[^>]*>Motorik Halus/g)).toHaveLength(1);
+    expect(html).toContain('colspan="4" scope="colgroup">Hasil penilaian');
+    expect(html.indexOf("Berjalan")).toBeLessThan(html.indexOf("Berlari"));
+    expect(html.indexOf("Berlari")).toBeLessThan(html.indexOf("Motorik Halus"));
+    expect(html.indexOf("Motorik Halus")).toBeLessThan(html.indexOf("Menggambar"));
+    expect(html.match(/<td class="scale">✓<\/td>/g)).toHaveLength(4);
+    expect(html).not.toContain("<small>");
+    expect(html).not.toContain('scope="rowgroup" colspan="6">Indikator');
+  });
+
   it("escapes all report content before inserting it into HTML", () => {
     const html = renderReportDocument({ student: { name: '<img src=x onerror="alert(1)">' }, narratives: [{ name: "Bahasa", content: "<script>alert(1)</script>" }], assessments: [{ area_name: "Bahasa", description: "<b>Uji</b>" }] });
     expect(html).not.toContain("<script>");
