@@ -62,7 +62,7 @@ export function ReportWorkflowNavigation() {
 	return (
 		<nav
 			aria-label="Tahapan pengelolaan raport"
-			className="mb-7 flex gap-1 overflow-x-auto rounded-2xl border border-[#e5e7dc] bg-[#f3f5ef] p-1.5 shadow-[0_5px_14px_rgba(42,72,48,0.05)]"
+			className="mb-7 flex gap-1 overflow-x-auto rounded-2xl border border-[#e5e7dc] bg-[#f3f5ef] p-1.5 shadow-[0_5px_14px_rgba(42,72,48,0.05)] print:hidden"
 		>
 			{availableItems.map((item) => (
 				<Link

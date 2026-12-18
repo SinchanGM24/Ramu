@@ -13,7 +13,8 @@ export async function renderReportPdf(snapshot: ReportDocumentData, logoDataUrl?
     await page.setRequestInterception(true);
     page.on("request", (request) => { void (request.url().startsWith("data:") ? request.continue() : request.abort()); });
     await page.setViewport({ width: 1024, height: 768, deviceScaleFactor: 1 });
-    await page.setContent(`<!doctype html><html lang="id"><head><meta charset="utf-8"><style>body{margin:0;background:#f8f5ed}@media print{body{background:#fff}}${REPORT_DOCUMENT_CSS}</style></head><body>${renderReportDocument(snapshot, logoDataUrl, photoDataUrl)}</body></html>`, { waitUntil: "load" });
+    const endorsementDate = new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeZone: snapshot.school?.time_zone || "Asia/Makassar" }).format(new Date());
+    await page.setContent(`<!doctype html><html lang="id"><head><meta charset="utf-8"><style>body{margin:0;background:#f8f5ed}@media print{body{background:#fff}}${REPORT_DOCUMENT_CSS}</style></head><body>${renderReportDocument(snapshot, logoDataUrl, photoDataUrl, endorsementDate)}</body></html>`, { waitUntil: "load" });
     await page.emulateMediaType("print");
     return Buffer.from(await page.pdf({ format: "A4", printBackground: true, preferCSSPageSize: true }));
   } finally {

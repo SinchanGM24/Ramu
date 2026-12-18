@@ -1,6 +1,6 @@
 /** Shared, self-contained report document used by the guardian view and PDF renderer. */
 export type ReportDocumentData = {
-  school?: { name?: string | null; address?: string | null; group_terminology?: "KELAS" | "KELOMPOK" };
+  school?: { name?: string | null; address?: string | null; time_zone?: string | null; group_terminology?: "KELAS" | "KELOMPOK" };
   student?: { name?: string | null; nickname?: string | null; student_number?: string | null; class_name?: string | null; age_min?: number | null; age_max?: number | null; birth_date?: string | null; birth_place?: string | null; gender?: string | null; religion?: string | null; child_order?: number | null; address?: string | null; parent_identity?: Record<string, string | undefined> };
   semester?: { name?: string | null; academic_year_name?: string | null };
   assessments?: { area_name?: string; sub_area_name?: string; description?: string; code?: string | null }[];
@@ -45,7 +45,7 @@ function schoolPlace(address?: string | null): string {
   return village.toLocaleLowerCase("id-ID") === district.toLocaleLowerCase("id-ID") ? village : `${village} ${district}`;
 }
 
-export function renderReportDocument(report: ReportDocumentData, logoSrc?: string, photoSrc?: string): string {
+export function renderReportDocument(report: ReportDocumentData, logoSrc?: string, photoSrc?: string, endorsementDate?: string): string {
   const student = report.student ?? {};
   const groupLabel = report.school?.group_terminology === "KELAS" ? "Kelas" : "Kelompok";
   let birthDate = "-";
@@ -73,6 +73,6 @@ export function renderReportDocument(report: ReportDocumentData, logoSrc?: strin
   const teachers = namedTeachers.length ? summary("Guru yang Bertanggung Jawab", namedTeachers.map(item => [item.name!.trim(), item.phone || ""])) : "";
   const photoFrame = `<div class="student-photo-frame"${photoSrc ? "" : ' role="img" aria-label="Tempat foto murid ukuran 3 kali 4 sentimeter"'}>${photoSrc ? `<img src="${escape(photoSrc)}" alt="Foto murid">` : ""}</div>`;
   const place = schoolPlace(report.school?.address);
-  const endorsement = `<section class="endorsement"><p class="endorsement-date">${escape(place || "................................")}, .......... ........................ ${"........"}</p><div class="signatures"><div><p>Kepala PAUD</p><div class="signature-space"></div><span class="signature-name">&nbsp;</span></div><div><p>Guru kelas</p><div class="signature-space"></div><span class="signature-name">&nbsp;</span></div></div></section>`;
+  const endorsement = `<section class="endorsement"><p class="endorsement-date">${escape(place || "................................")}, <span data-endorsement-date>${escape(endorsementDate || ".......... ........................ ........")}</span></p><div class="signatures"><div><p>Kepala PAUD</p><div class="signature-space"></div><span class="signature-name">&nbsp;</span></div><div><p>Guru kelas</p><div class="signature-space"></div><span class="signature-name">&nbsp;</span></div></div></section>`;
   return `<article class="report-document"><section class="hero">${logoSrc ? `<img class="hero-logo" src="${escape(logoSrc)}" alt="Logo sekolah">` : ""}<p>Laporan Perkembangan Anak Didik</p><h1>${escape(val(student.name))}</h1><p>${escape(val(student.class_name))} · ${escape(val(report.semester?.name))} · ${escape(val(report.semester?.academic_year_name))}</p>${report.school?.name ? `<p>${escape(report.school.name)}</p>` : ""}</section><section class="card">${photoFrame}<h2>Keterangan Anak Didik</h2><dl class="identity">${identity.map(([name, value]) => `<div><dt>${escape(name)}</dt><dd>${escape(value)}</dd></div>`).join("")}${parentIdentity.map(([name, value], index) => `<div${index === 0 ? ' class="parent-start"' : ""}><dt>${escape(name)}</dt><dd>${escape(value)}</dd></div>`).join("")}</dl></section><section class="card"><h2>Keterangan skala penilaian</h2><div class="legend">${scales.map(([code, label]) => `<span><b>${code}</b> — ${label}</span>`).join("")}</div></section>${areas}<h2>Data Akhir Semester</h2><div class="semester-grid">${growth}${attendance}</div>${extra}${portfolio}${teachers}${endorsement}</article>`;
 }

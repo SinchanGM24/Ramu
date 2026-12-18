@@ -10,16 +10,18 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-header";
 import { api, API_URL, ApiError } from "@/lib/api";
-import {
-	REPORT_DOCUMENT_CSS,
-	renderReportDocument,
-	type ReportDocumentData,
-} from "../../../../backend/src/reports/report-document";
+import type { ReportDocumentData } from "../../../../backend/src/reports/report-document";
+import { ReportDocumentContent } from "./presentation/report-document-content";
 import { PublishedReportPage } from "./published-report-page";
 import { getReportReturnTarget } from "./utils/report-navigation";
 
 type Data = {
-	school: { name?: string | null; address?: string | null; has_logo?: boolean };
+	school: {
+		name?: string | null;
+		address?: string | null;
+		time_zone?: string | null;
+		has_logo?: boolean;
+	};
 	report: {
 		parent_identity?: Record<string, string | undefined>;
 		nickname?: string | null;
@@ -158,15 +160,10 @@ function ReportPreviewContent({ id }: { id: string }) {
 					}
 				/>
 			</div>
-			<style>{REPORT_DOCUMENT_CSS}</style>
-			<div
-				dangerouslySetInnerHTML={{
-					__html: renderReportDocument(
-						document,
-						data.school?.has_logo ? `${API_URL}/api/schools/current/logo` : undefined,
-						data.report.student_has_photo ? `${API_URL}/api/reports/${id}/photo` : undefined,
-					),
-				}}
+			<ReportDocumentContent
+				report={document}
+				logoUrl={data.school?.has_logo ? `${API_URL}/api/schools/current/logo` : undefined}
+				photoUrl={data.report.student_has_photo ? `${API_URL}/api/reports/${id}/photo` : undefined}
 			/>
 		</>
 	);

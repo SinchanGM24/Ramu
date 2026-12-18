@@ -1,7 +1,4 @@
-import {
-	REPORT_DOCUMENT_CSS,
-	renderReportDocument,
-} from "../../../../../../backend/src/reports/report-document";
+import { ReportDocumentContent } from "../../presentation/report-document-content";
 import { ParentReportToolbar } from "./parent-report-toolbar";
 import type { ParentReport } from "../types";
 
@@ -29,8 +26,7 @@ export function ParentReportContent({
 					{error}
 				</p>
 			) : null}
-			<style>{REPORT_DOCUMENT_CSS}</style>
-			<div dangerouslySetInnerHTML={{ __html: renderReportDocument(report, logoUrl, photoUrl) }} />
+			<ReportDocumentContent report={report} logoUrl={logoUrl} photoUrl={photoUrl} />
 		</main>
 	);
 }

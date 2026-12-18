@@ -11,11 +11,8 @@ import { Card } from "@/components/ui/card";
 import { api, API_URL } from "@/lib/api";
 import { authSessionQueryOptions } from "@/features/auth/session";
 import { StartReportCorrectionAction } from "./components/start-report-correction-action";
-import {
-	REPORT_DOCUMENT_CSS,
-	renderReportDocument,
-	type ReportDocumentData,
-} from "../../../../backend/src/reports/report-document";
+import type { ReportDocumentData } from "../../../../backend/src/reports/report-document";
+import { ReportDocumentContent } from "./presentation/report-document-content";
 import { ReportResponsePanel } from "./components/report-response-panel";
 import { useSchoolTimeZone } from "@/features/settings/school-time-zone";
 
@@ -109,17 +106,14 @@ export function PublishedReportPage({
 					}
 				/>
 			</div>
-			<style>{REPORT_DOCUMENT_CSS}</style>
-			<div
-				dangerouslySetInnerHTML={{
-					__html: renderReportDocument(
-						snapshot,
-						logoUrl ?? undefined,
-						snapshot.student?.photo_storage_key
-							? `${API_URL}/api/reports/${id}/published-photo`
-							: undefined,
-					),
-				}}
+			<ReportDocumentContent
+				report={snapshot}
+				logoUrl={logoUrl ?? undefined}
+				photoUrl={
+					snapshot.student?.photo_storage_key
+						? `${API_URL}/api/reports/${id}/published-photo`
+						: undefined
+				}
 			/>
 			<ReportResponsePanel reportId={id} />
 		</>

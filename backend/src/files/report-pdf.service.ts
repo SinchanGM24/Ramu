@@ -24,6 +24,7 @@ type Snapshot = {
   school?: {
     name?: string;
     address?: string | null;
+    time_zone?: string | null;
     logo_storage_key?: string | null;
   };
   report?: { id?: string };

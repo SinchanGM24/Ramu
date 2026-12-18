@@ -34,9 +34,12 @@ describe("shared report document", () => {
   });
   it("extracts the village and district for the endorsement without inventing missing data", () => {
     const address = "Gg. Al Amin Bagek Polak Labuapi, Bagik Polak, Kec. Labuapi, Kabupaten Lombok Barat, Nusa Tenggara Bar. 83361";
-    expect(renderReportDocument({ school: { address } })).toContain("Bagik Polak Labuapi, ..........");
-    expect(renderReportDocument({ school: { address: "Jalan Melati" } })).toContain("................................, ..........");
-    expect(renderReportDocument({ school: { address: "Desa Suka, Kecamatan Suka" } })).toContain("Suka, ..........");
+    expect(renderReportDocument({ school: { address } })).toContain("Bagik Polak Labuapi, <span data-endorsement-date>..........");
+    expect(renderReportDocument({ school: { address: "Jalan Melati" } })).toContain("................................, <span data-endorsement-date>..........");
+    expect(renderReportDocument({ school: { address: "Desa Suka, Kecamatan Suka" } })).toContain("Suka, <span data-endorsement-date>..........");
+  });
+  it("renders a supplied Indonesian endorsement date", () => {
+    expect(renderReportDocument({}, undefined, undefined, "18 Desember 2026")).toContain("<span data-endorsement-date>18 Desember 2026</span>");
   });
   it("shows portfolio only when the report contains included items", () => {
     expect(renderReportDocument({ portfolio: [] })).not.toContain("Portofolio Perkembangan");
