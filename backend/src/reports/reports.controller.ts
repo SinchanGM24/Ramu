@@ -875,9 +875,10 @@ export class ReportsController implements OnModuleInit {
       return (
         (
           await client.query(
-            `SELECT version.id,version.version_number,version.published_at,version.snapshot,version.pdf_storage_key,report.status AS current_status,student.lifecycle_status AS student_lifecycle_status
+            `SELECT version.id,version.version_number,version.published_at,version.snapshot,version.pdf_storage_key,report.status AS current_status,student.lifecycle_status AS student_lifecycle_status,student.photo_storage_key IS NOT NULL AS current_has_photo,school.logo_storage_key IS NOT NULL AS current_has_logo
         FROM report_versions version JOIN reports report ON report.id=version.report_id
         JOIN students student ON student.id=report.student_id AND student.school_id=report.school_id
+        JOIN schools school ON school.id=report.school_id
         WHERE report.id=$1 AND report.school_id=$2 AND version.school_id=$2
         ORDER BY version.version_number DESC LIMIT 1`,
             [id, actor.schoolId],

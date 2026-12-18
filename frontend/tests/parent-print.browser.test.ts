@@ -24,7 +24,7 @@ test("wali dapat mencetak raport dari buku dan tautan lama tanpa tombol unduh", 
 				});
 			}
 			if (path === "/api/parent/book/versions/version" || path === "/api/parent/report") {
-				return route.fulfill({ json: { report } });
+				return route.fulfill({ json: { report, media: { hasPhoto: true, hasLogo: true } } });
 			}
 			if (path === "/api/parent/book/versions/version/response") {
 				return route.fulfill({ json: { content: null, updatedAt: null } });
@@ -37,6 +37,14 @@ test("wali dapat mencetak raport dari buku dan tautan lama tanpa tombol unduh", 
 			if (route === "/raport") await page.getByRole("button", { name: /2026\/2027/ }).click();
 			await page.getByText("Keterangan Anak Didik").waitFor();
 			assert.equal(await page.locator(".endorsement").count(), 0);
+			assert.match(
+				(await page.locator('img[alt="Foto murid"]').getAttribute("src")) ?? "",
+				/(?:report-photo|\/photo)$/,
+			);
+			assert.match(
+				(await page.locator('img[alt="Logo sekolah"]').getAttribute("src")) ?? "",
+				/(?:report-logo|\/logo)$/,
+			);
 			assert.equal(await page.getByLabel("Tanggal pengesahan").count(), 0);
 			await page.getByRole("button", { name: "Cetak raport" }).click();
 			assert.equal(await page.locator("body").getAttribute("data-print-called"), "yes");

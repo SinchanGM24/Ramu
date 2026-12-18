@@ -31,10 +31,21 @@ describe("student photo authorization", () => {
 
   it("only reads a parent photo after the requested report version is authorized", async () => {
     const readStoredImage = vi.fn();
-    const query = vi.fn(async () => ({ rows: [{ version: null }] }));
+    const query = vi.fn(async () => ({ rows: [{ media: null }] }));
     const controller = new ParentController({ query } as never, { readStoredImage } as never);
     await expect(controller.bookVersionPhoto({ cookies: { ramu_book_session: "session" } } as never, "00000000-0000-4000-8000-000000000001", {} as never)).rejects.toThrow("Foto murid tidak tersedia");
-    expect(query).toHaveBeenCalledWith(expect.stringContaining("get_student_book_version"), expect.arrayContaining(["00000000-0000-4000-8000-000000000001"]));
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("get_student_book_current_media"), expect.arrayContaining(["00000000-0000-4000-8000-000000000001"]));
     expect(readStoredImage).not.toHaveBeenCalled();
+  });
+
+  it("serves the current photo returned by the scoped function and prevents caching", async () => {
+    const readStoredImage = vi.fn(async () => Buffer.from("photo"));
+    const query = vi.fn(async () => ({ rows: [{ media: { photoKey: "current/photo.jpg", logoKey: null } }] }));
+    const headers: Record<string, string> = {};
+    const reply = { header: (key: string, value: string) => { headers[key] = value; return reply; }, send: (data: Buffer) => data };
+    const controller = new ParentController({ query } as never, { readStoredImage } as never);
+    await expect(controller.bookVersionPhoto({ cookies: { ramu_book_session: "session" } } as never, "00000000-0000-4000-8000-000000000001", reply as never)).resolves.toEqual(Buffer.from("photo"));
+    expect(readStoredImage).toHaveBeenCalledWith("current/photo.jpg");
+    expect(headers["Cache-Control"]).toBe("private, no-store");
   });
 });

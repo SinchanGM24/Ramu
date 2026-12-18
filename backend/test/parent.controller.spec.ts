@@ -4,20 +4,29 @@ import { ParentController } from "../src/parent/parent.controller";
 import { RequestRateLimiter } from "../src/common/request-rate-limiter";
 
 describe("ParentController", () => {
+  it("exposes only current media availability alongside an unchanged book snapshot", async () => {
+    const snapshot = { student: { name: "Alya" }, assessments: [{ code: "BSH" }] };
+    const controller = new ParentController({ query: async (sql: string) => sql.includes("get_student_book_current_media")
+      ? { rows: [{ media: { photoKey: "current/photo.jpg", logoKey: null } }] }
+      : { rows: [{ version: { snapshot } }] } } as never, {} as never);
+    const result = await controller.bookVersion({ cookies: { ramu_book_session: "session" } } as never, "00000000-0000-4000-8000-000000000001");
+    expect(result).toEqual({ report: snapshot, media: { hasPhoto: true, hasLogo: false } });
+    expect(JSON.stringify(result)).not.toContain("current/photo.jpg");
+  });
   it("loads a school logo only from the authenticated book version", async () => {
     const queries: unknown[][] = [];
     const pdf = { readStoredImage: async (key: string) => { expect(key).toBe("schools/a/logo.png"); return Buffer.from("logo"); } };
-    const controller = new ParentController({ query: async (_sql: string, values: unknown[]) => { queries.push(values); return { rows: [{ version: { snapshot: { school: { logo_storage_key: "schools/a/logo.png" } } } }] }; } } as never, pdf as never);
+    const controller = new ParentController({ query: async (_sql: string, values: unknown[]) => { queries.push(values); return { rows: [{ media: { logoKey: "schools/a/logo.png" } }] }; } } as never, pdf as never);
     const reply = { header: () => reply, send: (body: Buffer) => body };
     await expect(controller.bookVersionLogo({ cookies: { ramu_book_session: "session" } } as never, "00000000-0000-4000-8000-000000000001", reply as never)).resolves.toEqual(Buffer.from("logo"));
     expect(queries[0][1]).toBe("00000000-0000-4000-8000-000000000001");
     await expect(controller.bookVersionLogo({ cookies: {} } as never, "00000000-0000-4000-8000-000000000001", reply as never)).rejects.toBeInstanceOf(UnauthorizedException);
-    const denied = new ParentController({ query: async () => ({ rows: [{ version: null }] }) } as never, pdf as never);
+    const denied = new ParentController({ query: async () => ({ rows: [{ media: null }] }) } as never, pdf as never);
     await expect(denied.bookVersionLogo({ cookies: { ramu_book_session: "session" } } as never, "00000000-0000-4000-8000-000000000001", reply as never)).rejects.toThrow("Logo sekolah tidak tersedia.");
   });
   it("requires a valid legacy parent session before loading the logo", async () => {
     const pdf = { readStoredImage: async (key: string) => { expect(key).toBe("schools/a/logo.jpg"); return Buffer.from("logo"); } };
-    const controller = new ParentController({ query: async () => ({ rows: [{ report: { school: { logo_storage_key: "schools/a/logo.jpg" } } }] }) } as never, pdf as never);
+    const controller = new ParentController({ query: async () => ({ rows: [{ media: { logoKey: "schools/a/logo.jpg" } }] }) } as never, pdf as never);
     const reply = { header: () => reply, send: (body: Buffer) => body };
     await expect(controller.reportLogo({ cookies: { ramu_parent_session: "session" } } as never, reply as never)).resolves.toEqual(Buffer.from("logo"));
     await expect(controller.reportLogo({ cookies: {} } as never, reply as never)).rejects.toBeInstanceOf(UnauthorizedException);
@@ -193,7 +202,7 @@ describe("ParentController", () => {
     const report = await controller.report(request as never);
     await controller.reportPdf(request as never, reply as never);
 
-    expect(report).toEqual({ report: { student: { name: "Alya" } } });
+    expect(report).toEqual({ report: { student: { name: "Alya" } }, media: { hasLogo: false, hasPhoto: false } });
     expect(
       queries.some((query) => query.sql.includes("get_parent_report($1)")),
     ).toBe(true);

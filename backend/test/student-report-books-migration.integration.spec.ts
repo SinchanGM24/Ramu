@@ -41,6 +41,8 @@ describe.skipIf(process.env.DATABASE_TENANT_INTEGRATION_TEST !== "1")(
           resolve(process.cwd(), "src/database/migrations/064_parent_latest_report_only.sql"),
           "utf8",
         ));
+        await client.query(await readFile(resolve(process.cwd(), "src/database/migrations/071_parent_suspended_tenant_access.sql"), "utf8"));
+        await client.query(await readFile(resolve(process.cwd(), "src/database/migrations/074_parent_current_report_media.sql"), "utf8"));
         const result = await client.query<{ relrowsecurity: boolean; relforcerowsecurity: boolean }>(
           "SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid='public.student_report_books'::regclass",
         );
@@ -66,6 +68,8 @@ describe.skipIf(process.env.DATABASE_TENANT_INTEGRATION_TEST !== "1")(
           "INSERT INTO students(school_id,name,student_number) VALUES($1,'Murid uji','123') RETURNING id",
           [school],
         )).rows[0].id;
+        await client.query("UPDATE schools SET logo_storage_key='current/logo.png' WHERE id=$1", [school]);
+        await client.query("UPDATE students SET photo_storage_key='current/photo.jpg' WHERE id=$1 AND school_id=$2", [student, school]);
         const otherStudent = (await client.query<{ id: string }>(
           "INSERT INTO students(school_id,name,student_number) VALUES($1,'Murid lain','456') RETURNING id", [school],
         )).rows[0].id;
@@ -150,6 +154,16 @@ describe.skipIf(process.env.DATABASE_TENANT_INTEGRATION_TEST !== "1")(
         const other = await client.query<{ version: unknown }>("SELECT get_student_book_version($1,$2) AS version", [digest("session-one"), versions[1]]);
         expect(own.rows[0].version).toMatchObject({ snapshot: { studentId: student } });
         expect(other.rows[0].version).toBeNull();
+        expect((await client.query<{ media: unknown }>("SELECT public.get_student_book_current_media($1,$2) AS media", [digest("session-one"), versions[0]])).rows[0].media).toEqual({ photoKey: "current/photo.jpg", logoKey: "current/logo.png" });
+        for (const [session, version] of [["session-one", versions[1]], ["session-other-school", versions[0]], ["invalid-session", versions[0]]]) {
+          expect((await client.query<{ media: unknown }>("SELECT public.get_student_book_current_media($1,$2) AS media", [digest(session), version])).rows[0].media).toBeNull();
+        }
+        await client.query("RESET ROLE");
+        await client.query("SELECT set_config('app.school_id',$1,true)", [school]);
+        await client.query("UPDATE students SET photo_storage_key='current/new-photo.jpg' WHERE id=$1 AND school_id=$2", [student, school]);
+        await client.query(`SET LOCAL ROLE ${runtimeRole}`);
+        expect((await client.query<{ media: unknown }>("SELECT public.get_student_book_current_media($1,$2) AS media", [digest("session-one"), versions[0]])).rows[0].media).toEqual({ photoKey: "current/new-photo.jpg", logoKey: "current/logo.png" });
+        expect((await client.query<{ version: unknown }>("SELECT get_student_book_version($1,$2) AS version", [digest("session-one"), versions[0]])).rows[0].version).toMatchObject({ snapshot: { studentId: student } });
         const saved = await client.query<{ response: unknown }>("SELECT student_book_response($1,$2,$3) AS response", [digest("session-one"), versions[0], "Terima kasih"]);
         expect(saved.rows[0].response).toMatchObject({ content: "Terima kasih" });
         expect((await client.query<{ response: unknown }>("SELECT student_book_response($1,$2,$3) AS response", [digest("session-one"), secondVersion, null])).rows[0].response).toMatchObject({ content: null });
@@ -173,6 +187,8 @@ describe.skipIf(process.env.DATABASE_TENANT_INTEGRATION_TEST !== "1")(
         await client.query("INSERT INTO parent_report_sessions(report_version_id,token_hash,expires_at) VALUES($1,$2,now()+interval '30 minutes')", [versions[0], digest("legacy-session")]);
         await client.query("UPDATE reports SET status='DRAFT' WHERE id=$1 AND school_id=$2", [reports.rows[0].id, school]);
         await client.query(`SET LOCAL ROLE ${runtimeRole}`);
+        expect((await client.query<{ media: unknown }>("SELECT public.get_parent_current_media($1) AS media", ["legacy-session"])).rows[0].media).toEqual({ photoKey: "current/new-photo.jpg", logoKey: "current/logo.png" });
+        expect((await client.query<{ media: unknown }>("SELECT public.get_parent_current_media($1) AS media", ["invalid-session"])).rows[0].media).toBeNull();
         const reportController = new ReportsController(new AuthService({} as never), { transaction: async (fn: (c: typeof client) => Promise<unknown>, selectedSchool: string) => { await client.query("SELECT set_config('app.school_id',$1,true)", [selectedSchool]); return fn(client); } } as never, {} as never, {} as never);
         for (const role of ["TEACHER", "SCHOOL_ADMIN", "PRINCIPAL"]) {
           expect(await reportController.publishedVersion(staff(role), reports.rows[0].id)).toMatchObject({ id: versions[0], current_status: "DRAFT", snapshot: { studentId: student } });
@@ -201,6 +217,8 @@ describe.skipIf(process.env.DATABASE_TENANT_INTEGRATION_TEST !== "1")(
         expect((await client.query<{ response: unknown }>("SELECT student_book_response($1,$2,$3) AS response", [digest("session-one"), versions[0], null])).rows[0].response).toBeNull();
         expect((await client.query<{ version: unknown }>("SELECT get_student_book_version($1,$2) AS version", [digest("session-other-school"), correction.rows[0].id])).rows[0].version).toBeNull();
         expect((await client.query<{ report: unknown }>("SELECT get_parent_report($1) AS report", ["legacy-session"])).rows[0].report).toBeNull();
+        expect((await client.query<{ media: unknown }>("SELECT public.get_parent_current_media($1) AS media", ["legacy-session"])).rows[0].media).toBeNull();
+        expect((await client.query<{ media: unknown }>("SELECT public.get_student_book_current_media($1,$2) AS media", [digest("session-one"), versions[0]])).rows[0].media).toBeNull();
         expect((await client.query<{ key: unknown }>("SELECT get_parent_report_pdf_key($1) AS key", ["legacy-session"])).rows[0].key).toBeNull();
         expect((await client.query<{ result: unknown }>("SELECT verify_parent_report($1,$2) AS result", ["legacy-token", "123456"])).rows[0].result).toBeNull();
         await client.query("SELECT set_config('app.school_id',$1,true)", [school]);
@@ -209,6 +227,7 @@ describe.skipIf(process.env.DATABASE_TENANT_INTEGRATION_TEST !== "1")(
           "SELECT get_student_report_book($1) AS book", [digest("session-one")],
         );
         expect(after.rows[0].book).toBeNull();
+        expect((await client.query<{ media: unknown }>("SELECT public.get_student_book_current_media($1,$2) AS media", [digest("session-one"), correction.rows[0].id])).rows[0].media).toBeNull();
         const oldToken = await client.query<{ opened: boolean }>(
           "SELECT open_student_report_book($1,$2,$3) AS opened", ["123", "token-one", digest("session-old")],
         );

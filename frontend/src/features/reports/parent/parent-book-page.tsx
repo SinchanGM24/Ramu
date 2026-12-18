@@ -8,11 +8,12 @@ import { ParentBookAccessForm } from "./components/parent-book-access-form";
 import { ParentBookReportList } from "./components/parent-book-report-list";
 import { ParentReportContent } from "./components/parent-report-content";
 import { ParentResponseForm } from "./components/parent-response-form";
-import type { ParentBook, ParentReport } from "./types";
+import type { ParentBook, ParentReport, ParentReportMedia } from "./types";
 
 export function ParentBookPage() {
 	const [book, setBook] = useState<ParentBook>();
 	const [report, setReport] = useState<ParentReport>();
+	const [media, setMedia] = useState<ParentReportMedia>();
 	const [selectedId, setSelectedId] = useState("");
 	const [error, setError] = useState("");
 	const [pending, setPending] = useState(false);
@@ -73,8 +74,11 @@ export function ParentBookPage() {
 	async function openReport(id: string) {
 		setError("");
 		try {
-			const result = await api<{ report: ParentReport }>(`/parent/book/versions/${id}`);
+			const result = await api<{ report: ParentReport; media: ParentReportMedia }>(
+				`/parent/book/versions/${id}`,
+			);
 			setSelectedId(id);
+			setMedia(result.media);
 			setReport(result.report);
 		} catch {
 			await handleReportError("Raport tidak dapat dibuka. Silakan coba lagi.");
@@ -112,14 +116,10 @@ export function ParentBookPage() {
 					report={report}
 					error={error}
 					photoUrl={
-						report.student?.photo_storage_key
-							? `${API_URL}/api/parent/book/versions/${selectedId}/photo`
-							: undefined
+						media?.hasPhoto ? `${API_URL}/api/parent/book/versions/${selectedId}/photo` : undefined
 					}
 					logoUrl={
-						report.school?.logo_storage_key
-							? `${API_URL}/api/parent/book/versions/${selectedId}/logo`
-							: undefined
+						media?.hasLogo ? `${API_URL}/api/parent/book/versions/${selectedId}/logo` : undefined
 					}
 				/>
 				<ParentResponseForm key={selectedId} versionId={selectedId} />

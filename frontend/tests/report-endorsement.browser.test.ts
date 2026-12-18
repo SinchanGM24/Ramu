@@ -35,6 +35,8 @@ test(
 							student_lifecycle_status: "GRADUATED",
 							id: "v",
 							version_number: 1,
+							current_has_photo: true,
+							current_has_logo: true,
 							published_at: "2026-01-01T00:00:00Z",
 							snapshot: {
 								school: { name: "Sekolah", time_zone: "Asia/Makassar" },
@@ -47,6 +49,14 @@ test(
 				await page.goto("http://localhost:3001/app/reports/uji/preview");
 				const date = page.getByLabel("Tanggal pengesahan");
 				await date.waitFor();
+				assert.match(
+					(await page.locator('img[alt="Foto murid"]').getAttribute("src")) ?? "",
+					/\/reports\/uji\/photo$/,
+				);
+				assert.match(
+					(await page.locator('img[alt="Logo sekolah"]').getAttribute("src")) ?? "",
+					/\/schools\/current\/logo$/,
+				);
 				await date.fill("2027-06-15");
 				await page.getByText("15 Juni 2027").waitFor();
 				await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));

@@ -149,7 +149,7 @@ export class SchoolsController {
     const body = await this.files.readStoredImage(logo.logo_storage_key);
     reply
       .header("Content-Type", logo.logo_content_type)
-      .header("Cache-Control", "private, max-age=300")
+      .header("Cache-Control", "private, no-store")
       .send(body);
   }
 }

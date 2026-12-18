@@ -26,6 +26,8 @@ type PublishedVersion = {
 	id: string;
 	version_number: number;
 	published_at: string;
+	current_has_photo: boolean;
+	current_has_logo: boolean;
 	snapshot: Snapshot;
 };
 
@@ -66,16 +68,14 @@ export function PublishedReportPage({
 		dateStyle: "long",
 		timeZone,
 	}).format(new Date(publishedAt));
-	const logoUrl = snapshot.school?.logo_storage_key
-		? `${API_URL}/api/reports/${id}/published-logo`
-		: null;
+	const logoUrl = query.data.current_has_logo ? `${API_URL}/api/schools/current/logo` : null;
 	return (
 		<>
 			<div className="print:hidden">
 				<PageHeader
 					eyebrow="Raport terbit"
 					title="Laporan Perkembangan Anak Didik"
-					description={`Versi ${versionNumber} diterbitkan pada ${publishedDate}. Tampilan ini memakai snapshot yang tidak dapat diubah.`}
+					description={`Versi ${versionNumber} diterbitkan pada ${publishedDate}. Isi raport menggunakan data terbit, sedangkan logo dan foto mengikuti profil terkini.`}
 					action={
 						<div className="flex flex-wrap gap-2">
 							<Link
@@ -109,11 +109,7 @@ export function PublishedReportPage({
 			<SchoolReportDocument
 				report={snapshot}
 				logoUrl={logoUrl ?? undefined}
-				photoUrl={
-					snapshot.student?.photo_storage_key
-						? `${API_URL}/api/reports/${id}/published-photo`
-						: undefined
-				}
+				photoUrl={query.data.current_has_photo ? `${API_URL}/api/reports/${id}/photo` : undefined}
 			/>
 			<ReportResponsePanel reportId={id} />
 		</>

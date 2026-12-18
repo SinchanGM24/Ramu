@@ -43,3 +43,4 @@ export type ParentBook = {
 	studentName: string;
 	reports: { id: string; semester: string; academicYear: string }[];
 };
+export type ParentReportMedia = { hasPhoto: boolean; hasLogo: boolean };

@@ -5,17 +5,19 @@ import { useEffect, useState } from "react";
 import { api, ApiError, API_URL } from "@/lib/api";
 import { ParentAccessForm } from "./components/parent-access-form";
 import { ParentReportContent } from "./components/parent-report-content";
-import type { ParentReport } from "./types";
+import type { ParentReport, ParentReportMedia } from "./types";
 
 export function ParentReportViewer({ token }: { token: string }) {
 	const [pin, setPin] = useState("");
 	const [report, setReport] = useState<ParentReport>();
+	const [media, setMedia] = useState<ParentReportMedia>();
 	const [error, setError] = useState("");
 	const [loading, setLoading] = useState(false);
 	const demo = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
 
 	async function load() {
-		const result = await api<{ report: ParentReport }>("/parent/report");
+		const result = await api<{ report: ParentReport; media: ParentReportMedia }>("/parent/report");
+		setMedia(result.media);
 		setReport(result.report);
 	}
 
@@ -56,14 +58,8 @@ export function ParentReportViewer({ token }: { token: string }) {
 		<ParentReportContent
 			report={report}
 			error={error}
-			photoUrl={
-				!demo && report.student?.photo_storage_key
-					? `${API_URL}/api/parent/report-photo`
-					: undefined
-			}
-			logoUrl={
-				!demo && report.school?.logo_storage_key ? `${API_URL}/api/parent/report-logo` : undefined
-			}
+			photoUrl={!demo && media?.hasPhoto ? `${API_URL}/api/parent/report-photo` : undefined}
+			logoUrl={!demo && media?.hasLogo ? `${API_URL}/api/parent/report-logo` : undefined}
 		/>
 	);
 }
