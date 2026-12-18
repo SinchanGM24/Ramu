@@ -100,7 +100,7 @@ export class ReportWorkspaceController {
       )).rows[0];
       if (!report) throw new NotFoundException("Raport tidak ditemukan");
       await assertReportAccess(client, actor, id);
-      if (report.status !== "DRAFT") throw new ConflictException("Hanya draf yang dapat dimulai ulang.");
+      if (!["DRAFT", "REVISION_REQUIRED"].includes(report.status)) throw new ConflictException("Hanya draf atau raport yang perlu direvisi yang dapat dimulai ulang.");
       const published = await client.query("SELECT 1 FROM report_versions WHERE report_id=$1 AND school_id=$2 LIMIT 1", [id, actor.schoolId]);
       if (published.rowCount) throw new ConflictException("Raport yang pernah diterbitkan tidak dapat dimulai ulang dengan template lain.");
       const enrollment = (await client.query<{ id: string; age_min: number | null; age_max: number | null }>(
@@ -128,7 +128,7 @@ export class ReportWorkspaceController {
       const narratives = await client.query("DELETE FROM report_narratives WHERE report_id=$1 AND school_id=$2", [id, actor.schoolId]);
       await client.query("UPDATE reports SET student_enrollment_id=$3,template_age_min=$4,template_age_max=$5,updated_at=now() WHERE id=$1 AND school_id=$2", [id, actor.schoolId, enrollment.id, age, age + 1]);
       await this.audit.record({ schoolId: actor.schoolId, actorUserId: actor.userId, action: "report.template_reset", entityType: "report", entityId: id,
-        metadata: { previousAge: report.template_age_min, newAge: age, assessmentsRemoved: assessments.rowCount, narrativesRemoved: narratives.rowCount } }, client);
+        metadata: { previousAge: report.template_age_min, newAge: age, status: report.status, assessmentsRemoved: assessments.rowCount, narrativesRemoved: narratives.rowCount } }, client);
       return { ok: true };
     }, actor.schoolId);
   }

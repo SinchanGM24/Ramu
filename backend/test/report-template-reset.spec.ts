@@ -37,10 +37,19 @@ describe("penyesuaian template draf", () => {
     expect(queries.some((query) => /DELETE FROM (growth_records|attendance_summaries|extracurricular_records)/.test(query.sql))).toBe(false);
     expect(record).toHaveBeenCalledWith(expect.objectContaining({ action: "report.template_reset", schoolId: "school-a", metadata: expect.objectContaining({ previousAge: 4, newAge: 5, assessmentsRemoved: 4, narrativesRemoved: 2 }) }), expect.anything());
   });
+  it("allows an authorized teacher to adjust a returned report without changing its revision status", async () => {
+    const { controller, queries, record } = setup({ status: "REVISION_REQUIRED", assigned: true });
+    await expect(controller.resetTemplate(actor("TEACHER"), "report-a", input)).resolves.toEqual({ ok: true });
+    expect(queries.find((query) => query.sql.startsWith("UPDATE reports SET"))?.sql).not.toContain("status=");
+    expect(record).toHaveBeenCalledWith(expect.objectContaining({ metadata: expect.objectContaining({ status: "REVISION_REQUIRED" }) }), expect.anything());
+  });
   it.each([
     [{ report: false }, "Raport tidak ditemukan"],
     [{ status: "SUBMITTED" }, "Hanya draf"],
+    [{ status: "IN_REVIEW" }, "Hanya draf"],
+    [{ status: "APPROVED" }, "Hanya draf"],
     [{ published: true }, "pernah diterbitkan"],
+    [{ status: "REVISION_REQUIRED", published: true }, "pernah diterbitkan"],
     [{ age: 4 }, "Kategori usia sudah berubah"],
   ])("rejects unavailable or unsafe cases %#", async (options, message) => {
     const { controller, queries, record } = setup(options);
@@ -53,6 +62,7 @@ describe("penyesuaian template draf", () => {
     await expect(controller.resetTemplate(actor("SCHOOL_ADMIN"), "report-a", { ...input, confirmed: false })).rejects.toThrow();
     await expect(controller.resetTemplate(actor("PRINCIPAL"), "report-a", input)).rejects.toThrow();
     await expect(controller.resetTemplate(actor("TEACHER"), "report-a", input)).rejects.toThrow();
+    await expect(setup({ status: "REVISION_REQUIRED" }).controller.resetTemplate(actor("TEACHER"), "report-a", input)).rejects.toThrow();
     expect(queries.some((query) => query.sql.startsWith("DELETE FROM"))).toBe(false);
     await expect(setup({ assigned: true }).controller.resetTemplate(actor("TEACHER"), "report-a", input)).resolves.toEqual({ ok: true });
   });

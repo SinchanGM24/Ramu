@@ -186,7 +186,7 @@ export function ReportProgressList({
 													</Button>
 												)}
 												{canAdjust &&
-												item.status === "DRAFT" &&
+												["DRAFT", "REVISION_REQUIRED"].includes(item.status ?? "") &&
 												item.report_id &&
 												!item.latest_published_version_number ? (
 													<ReportTemplateAdjustment item={item} />
@@ -258,7 +258,7 @@ export function ReportProgressList({
 											</Button>
 										)}
 										{canAdjust &&
-										item.status === "DRAFT" &&
+										["DRAFT", "REVISION_REQUIRED"].includes(item.status ?? "") &&
 										item.report_id &&
 										!item.latest_published_version_number ? (
 											<ReportTemplateAdjustment item={item} />
