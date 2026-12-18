@@ -35,6 +35,9 @@ test("wali dapat mencetak raport dari buku dan tautan lama tanpa tombol unduh", 
 		for (const route of ["/raport", "/r/token"]) {
 			await page.goto(`http://localhost:3001${route}`);
 			if (route === "/raport") await page.getByRole("button", { name: /2026\/2027/ }).click();
+			await page.getByText("Keterangan Anak Didik").waitFor();
+			assert.equal(await page.locator(".endorsement").count(), 0);
+			assert.equal(await page.getByLabel("Tanggal pengesahan").count(), 0);
 			await page.getByRole("button", { name: "Cetak raport" }).click();
 			assert.equal(await page.locator("body").getAttribute("data-print-called"), "yes");
 			assert.equal(await page.getByRole("button", { name: /unduh/i }).count(), 0);

@@ -12,7 +12,7 @@ import { api, API_URL } from "@/lib/api";
 import { authSessionQueryOptions } from "@/features/auth/session";
 import { StartReportCorrectionAction } from "./components/start-report-correction-action";
 import type { ReportDocumentData } from "../../../../backend/src/reports/report-document";
-import { ReportDocumentContent } from "./presentation/report-document-content";
+import { SchoolReportDocument } from "./presentation/school-report-document";
 import { ReportResponsePanel } from "./components/report-response-panel";
 import { useSchoolTimeZone } from "@/features/settings/school-time-zone";
 
@@ -106,7 +106,7 @@ export function PublishedReportPage({
 					}
 				/>
 			</div>
-			<ReportDocumentContent
+			<SchoolReportDocument
 				report={snapshot}
 				logoUrl={logoUrl ?? undefined}
 				photoUrl={

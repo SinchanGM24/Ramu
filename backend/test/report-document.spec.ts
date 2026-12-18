@@ -41,6 +41,14 @@ describe("shared report document", () => {
   it("renders a supplied Indonesian endorsement date", () => {
     expect(renderReportDocument({}, undefined, undefined, "18 Desember 2026")).toContain("<span data-endorsement-date>18 Desember 2026</span>");
   });
+  it("omits the wet signature and endorsement date from the digital guardian document", () => {
+    const html = renderReportDocument({ student: { name: "Murid Uji" } }, undefined, undefined, "18 Desember 2026", { showEndorsement: false });
+    expect(html).toContain("Murid Uji");
+    expect(html).not.toContain('class="endorsement"');
+    expect(html).not.toContain("18 Desember 2026");
+    expect(html).not.toContain("Kepala PAUD");
+    expect(html).not.toContain("Guru kelas");
+  });
   it("shows portfolio only when the report contains included items", () => {
     expect(renderReportDocument({ portfolio: [] })).not.toContain("Portofolio Perkembangan");
     expect(renderReportDocument({})).not.toContain("Portofolio Perkembangan");

@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-header";
 import { api, API_URL, ApiError } from "@/lib/api";
 import type { ReportDocumentData } from "../../../../backend/src/reports/report-document";
-import { ReportDocumentContent } from "./presentation/report-document-content";
+import { SchoolReportDocument } from "./presentation/school-report-document";
 import { PublishedReportPage } from "./published-report-page";
 import { getReportReturnTarget } from "./utils/report-navigation";
 
@@ -160,7 +160,7 @@ function ReportPreviewContent({ id }: { id: string }) {
 					}
 				/>
 			</div>
-			<ReportDocumentContent
+			<SchoolReportDocument
 				report={document}
 				logoUrl={data.school?.has_logo ? `${API_URL}/api/schools/current/logo` : undefined}
 				photoUrl={data.report.student_has_photo ? `${API_URL}/api/reports/${id}/photo` : undefined}

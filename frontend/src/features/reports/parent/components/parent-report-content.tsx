@@ -26,7 +26,12 @@ export function ParentReportContent({
 					{error}
 				</p>
 			) : null}
-			<ReportDocumentContent report={report} logoUrl={logoUrl} photoUrl={photoUrl} />
+			<ReportDocumentContent
+				report={report}
+				logoUrl={logoUrl}
+				photoUrl={photoUrl}
+				showEndorsement={false}
+			/>
 		</main>
 	);
 }
